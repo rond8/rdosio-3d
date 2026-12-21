@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RDOSIO 3D – Browser 3D Modeling and Scene Editor</title>
+<meta name="description" content="A lightweight Blender-inspired 3D editor that runs in your browser. Add primitives, move, rotate and scale, set materials and lights, import GLB, GLTF and OBJ, export GLB and render PNG snapshots.">
+<meta name="theme-color" content="#232323">
+<link rel="canonical" href="https://3d.rdosio.shop/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23232323'/%3E%3Cpath d='M16 5l9 5v12l-9 5-9-5V10z' fill='none' stroke='%23e87d0d' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M7 10l9 5 9-5M16 15v12' fill='none' stroke='%23e87d0d' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app">
+<header id="menubar">
+<span class="brand">RDOSIO 3D</span>
+<div class="menu"><button class="mb">File</button><div class="dd">
+<button data-act="new">New Scene</button>
+<hr>
+<button data-act="savejson">Save Scene JSON<kbd>Ctrl+S</kbd></button>
+<button data-act="loadjson">Load Scene JSON</button>
+<button data-act="savelocal">Save to Browser</button>
+<button data-act="loadlocal">Load from Browser</button>
+<hr>
+<button data-act="import">Import GLB / GLTF / OBJ</button>
+<button data-act="exportglb">Export GLB</button>
+<button data-act="snapshot">Render Snapshot (PNG)</button>
+</div></div>
+<div class="menu"><button class="mb">Edit</button><div class="dd">
+<button data-act="undo">Undo<kbd>Ctrl+Z</kbd></button>
+<button data-act="redo">Redo<kbd>Ctrl+Shift+Z</kbd></button>
+<hr>
+<button data-act="dup">Duplicate<kbd>Shift+D</kbd></button>
+<button data-act="del">Delete<kbd>X</kbd></button>
+<button data-act="deselect">Deselect<kbd>Esc</kbd></button>
+</div></div>
+<div class="menu"><button class="mb">Add</button><div class="dd">
+<button data-add="Cube">Cube</button>
+<button data-add="Sphere">Sphere</button>
+<button data-add="Cylinder">Cylinder</button>
+<button data-add="Cone">Cone</button>
+<button data-add="Torus">Torus</button>
+<button data-add="Plane">Plane</button>
+</div></div>
+<div class="menu"><button class="mb">View</button><div class="dd">
+<button data-act="persp">Perspective</button>
+<button data-act="ortho">Orthographic</button>
+<hr>
+<button data-act="frame">Frame Selected<kbd>F</kbd></button>
+<button data-act="grid">Toggle Grid</button>
+</div></div>
+<span class="sp"></span>
+<span id="stat">0 objects</span>
+</header>
+
+<aside id="shelf">
+<button data-tool="select" title="Select (Q)">&#8598;</button>
+<button data-tool="translate" title="Move (G or W)">&#10021;</button>
+<button data-tool="rotate" title="Rotate (R or E)">&#10227;</button>
+<button data-tool="scale" title="Scale (S)">&#10530;</button>
+<i class="sep"></i>
+<button data-add="Cube" title="Add Cube">&#9635;</button>
+<button data-add="Sphere" title="Add Sphere">&#9711;</button>
+<button data-add="Cylinder" title="Add Cylinder">&#9645;</button>
+<button data-add="Cone" title="Add Cone">&#9651;</button>
+<button data-add="Torus" title="Add Torus">&#9678;</button>
+<button data-add="Plane" title="Add Plane">&#9649;</button>
+<i class="sep"></i>
+<button data-act="dup" title="Duplicate (Shift+D)">&#10697;</button>
+<button data-act="del" title="Delete (X)">&#10005;</button>
+<i class="sep"></i>
+<button data-act="camtoggle" id="camBtn" title="Toggle Perspective / Orthographic">P</button>
+</aside>
+
+<main id="viewport">
+<canvas id="gl" aria-label="3D viewport"></canvas>
+<div id="hint">G Move &middot; R Rotate &middot; S Scale &middot; Shift+D Duplicate &middot; X Delete &middot; Ctrl+Z Undo</div>
+<noscript><p class="ns">RDOSIO 3D needs JavaScript and WebGL to run.</p></noscript>
+</main>
+
+<aside id="side">
+<section>
+<h2>Outliner</h2>
+<ul id="outliner"></ul>
+</section>
+<section>
+<h2>Properties</h2>
+<p id="pempty">Select an object to edit it.</p>
+<div id="pbody" hidden>
+<label class="row"><span>Name</span><input id="p-name" type="text" autocomplete="off"></label>
+<h3>Position</h3>
+<div class="xyz"><input type="number" step="0.1" data-t="position" data-i="0" aria-label="Position X"><input type="number" step="0.1" data-t="position" data-i="1" aria-label="Position Y"><input type="number" step="0.1" data-t="position" data-i="2" aria-label="Position Z"></div>
+<h3>Rotation (degrees)</h3>
+<div class="xyz"><input type="number" step="1" data-t="rotation" data-i="0" aria-label="Rotation X"><input type="number" step="1" data-t="rotation" data-i="1" aria-label="Rotation Y"><input type="number" step="1" data-t="rotation" data-i="2" aria-label="Rotation Z"></div>
+<h3>Scale</h3>
+<div class="xyz"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="0" aria-label="Scale X"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="1" aria-label="Scale Y"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="2" aria-label="Scale Z"></div>
+<div id="matbox">
+<h3>Material</h3>
+<label class="row"><span>Color</span><input id="p-color" type="color"></label>
+<label class="row"><span>Roughness</span><input id="p-rough" type="range" min="0" max="1" step="0.01"><output id="o-rough"></output></label>
+<label class="row"><span>Metalness</span><input id="p-metal" type="range" min="0" max="1" step="0.01"><output id="o-metal"></output></label>
+<label class="row chk"><span>Wireframe</span><input id="p-wire" type="checkbox"></label>
+</div>
+</div>
+</section>
+<section>
+<h2>Scene</h2>
+<h3>Camera</h3>
+<label class="row"><span>Type</span><select id="s-cam"><option value="persp">Perspective</option><option value="ortho">Orthographic</option></select></label>
+<label class="row chk"><span>Grid</span><input id="s-grid" type="checkbox" checked></label>
+<h3>Directional light</h3>
+<label class="row"><span>Intensity</span><input id="s-dint" type="range" min="0" max="5" step="0.05" value="2.2"><output id="o-dint"></output></label>
+<label class="row"><span>Direction</span><input id="s-daz" type="range" min="0" max="360" step="1" value="45"><output id="o-daz"></output></label>
+<label class="row"><span>Elevation</span><input id="s-del" type="range" min="5" max="90" step="1" value="55"><output id="o-del"></output></label>
+<label class="row"><span>Color</span><input id="s-dcol" type="color" value="#ffffff"></label>
+<label class="row chk"><span>Shadows</span><input id="s-dsh" type="checkbox" checked></label>
+<h3>Ambient light</h3>
+<label class="row"><span>Intensity</span><input id="s-aint" type="range" min="0" max="2" step="0.01" value="0.45"><output id="o-aint"></output></label>
+</section>
+</aside>
+</div>
+<div id="toast" role="status"></div>
+<input id="fi" type="file" accept=".glb,.gltf,.obj" multiple hidden>
+<input id="fj" type="file" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
