@@ -237,6 +237,14 @@
 <p class="small" id="a-help">Line: each copy moves by this gap. Circle: X is the circle size when the object sits at the center.</p>
 <div class="btns"><button class="btn cta wide" data-act="array"><span>Make copies</span></button></div>
 </div>
+<div class="grp" id="texBox">
+<h3>Texture</h3>
+<div id="texgrid" class="texgrid"></div>
+<div class="btns"><button class="btn" data-act="imgpick" data-ic="image"><span>Use my own image</span></button></div>
+<label class="row"><span>Tiling</span><input id="i-rep" type="range" min="1" max="12" step="1" value="1"><output id="o-irep">1</output></label>
+<label class="row"><span>Bumpiness</span><input id="i-bump" type="range" min="0" max="1.5" step="0.05" value="0"><output id="o-ibump">0</output></label>
+<p class="small">The Color in Look tints the texture. Set it to white for the true look.</p>
+</div>
 <div class="grp" id="matbox">
 <h3>Look</h3>
 <label class="row"><span>Preset</span><select id="p-preset"><option value="">Choose a preset</option><option value="matte">Matte</option><option value="plastic">Plastic</option><option value="metal">Metal</option><option value="gold">Gold</option><option value="chrome">Chrome</option><option value="glass">Glass</option><option value="glow">Glow</option></select></label>
@@ -247,9 +255,6 @@
 <label class="row"><span>Opacity</span><input id="p-op" type="range" min="0.05" max="1" step="0.01"><output id="o-op"></output></label>
 <label class="row"><span>Glow</span><input id="p-glow" type="range" min="0" max="3" step="0.05"><output id="o-glow"></output></label>
 <label class="row chk"><span>Wireframe</span><input id="p-wire" type="checkbox"></label>
-<h3 class="gap">Picture on surface</h3>
-<div class="btns"><button class="btn" data-act="imgpick" data-ic="image"><span>Choose image</span></button><button class="btn" data-act="imgclear">Remove</button></div>
-<label class="row"><span>Tiling</span><input id="i-rep" type="range" min="1" max="10" step="1" value="1"><output id="o-irep">1</output></label>
 </div>
 </div>
 </div>

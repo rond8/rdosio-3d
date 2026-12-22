@@ -194,3 +194,7 @@ input[type=text],input[type=number],select{font-size:16px}
 #viewport.camv #hint{display:none}
 @media (max-width:860px){#camtag{top:auto;bottom:10px;left:8px;right:auto}}
 .seg{display:flex;gap:4px;margin-left:auto}.seg .btn{padding:6px 12px}
+.texgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.tx{aspect-ratio:1;border-radius:9px;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);background:var(--panel) center/cover;padding:0;display:flex;align-items:center;justify-content:center;color:var(--m)}
+.tx.on{box-shadow:0 0 0 2px var(--a)}
+.tx:hover{box-shadow:0 0 0 2px var(--a2)}

@@ -375,7 +375,7 @@ function addObject(o){
 }
 
 function matState(m){
-  return{m,c:m.color?m.color.getHex():null,ro:m.roughness,me:m.metalness,w:!!m.wireframe,op:m.opacity,tr:m.transparent,em:m.emissive?m.emissive.getHex():null,gl:m.emissiveIntensity,gs:!!m.userData.glowSync,mp:'map' in m?m.map:undefined};
+  return{m,c:m.color?m.color.getHex():null,ro:m.roughness,me:m.metalness,w:!!m.wireframe,op:m.opacity,tr:m.transparent,em:m.emissive?m.emissive.getHex():null,gl:m.emissiveIntensity,gs:!!m.userData.glowSync,mp:'map' in m?m.map:undefined,ud:{tex:m.userData.tex,img:m.userData.img,rep:m.userData.rep,bump:m.userData.bump}};
 }
 function matRestore(x){
   const m=x.m;
@@ -389,6 +389,7 @@ function matRestore(x){
   if(x.gl!==undefined)m.emissiveIntensity=x.gl;
   m.userData.glowSync=x.gs;
   if(x.mp!==undefined&&m.map!==x.mp){m.map=x.mp;m.needsUpdate=true;}
+  if(x.ud){m.userData.tex=x.ud.tex;m.userData.img=x.ud.img;m.userData.rep=x.ud.rep;m.userData.bump=x.ud.bump;syncBump(m);}
 }
 
 function snap(){
@@ -783,6 +784,148 @@ function addLight(type){
   commit();
 }
 
+const TEXN=[['Checker','checker'],['Stripes','stripes'],['Dots','dots'],['Tiles','tiles'],['Bricks','bricks'],['Wood','wood'],['Marble','marble'],['Concrete','concrete'],['Grass','grass'],['Sand','sand'],['Brushed metal','metal'],['Fabric','fabric'],['Carbon fiber','carbon'],['Camo','camo'],['Water','water'],['Rust','rust']];
+const TEXC={};
+function hash(ix,iy,s){
+  let h=Math.imul(ix,374761393)+Math.imul(iy,668265263)+Math.imul(s,1274126177);
+  h=Math.imul(h^(h>>>13),1274126177);
+  h^=h>>>16;
+  return (h>>>0)/4294967295;
+}
+function vn(x,y,nx,ny,s){
+  const X=x*nx,Y=y*ny,x0=Math.floor(X),y0=Math.floor(Y),fx=X-x0,fy=Y-y0;
+  const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const a=hash(x0%nx,y0%ny,s),b=hash((x0+1)%nx,y0%ny,s),c=hash(x0%nx,(y0+1)%ny,s),d=hash((x0+1)%nx,(y0+1)%ny,s);
+  return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy;
+}
+function fbm(x,y,n,m,s,o){
+  let t=0,a=0.5,sum=0;
+  for(let i=0;i<(o||4);i++){t+=a*vn(x,y,n<<i,m<<i,s+i);sum+=a;a/=2;}
+  return t/sum;
+}
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const GEN={
+  checker:(u,v)=>((Math.floor(u*8)+Math.floor(v*8))&1)?[236,236,236]:[38,42,46],
+  stripes:(u,v)=>mix([236,236,230],[34,110,94],sm(-0.15,0.15,Math.sin(u*16*Math.PI*2))),
+  dots:(u,v)=>{const x=(u*6)%1-0.5,y=(v*6)%1-0.5;return Math.hypot(x,y)<0.27?[238,84,108]:[250,238,220];},
+  tiles:(u,v)=>{
+    const x=(u*4)%1,y=(v*4)%1,e=Math.min(x,y,1-x,1-y);
+    if(e<0.035)return[150,152,150];
+    return mix([214,230,224],[160,200,196],hash(Math.floor(u*4),Math.floor(v*4),3));
+  },
+  bricks:(u,v)=>{
+    const row=Math.floor(v*8),off=row&1?0.5:0,bx=u*4+off,x=bx%1,y=(v*8)%1;
+    if(y<0.09||x<0.05)return[196,190,180];
+    const k=hash(((Math.floor(bx)%4)+4)%4,row,5),n=fbm(u,v,8,16,31,3);
+    return mix([170,76,52],[118,50,40],k*0.8+n*0.4);
+  },
+  wood:(u,v)=>{
+    const n=fbm(u,v,2,24,5,3),grain=fbm(u,v,2,96,8,2);
+    const ring=0.5+0.5*Math.sin((v*14+n*4)*Math.PI*2);
+    if((v*4)%1<0.012)return[60,38,22];
+    return mix([112,70,38],[184,130,76],ring*0.65+grain*0.35);
+  },
+  marble:(u,v)=>{
+    const n=fbm(u,v,4,4,7,5);
+    const vein=Math.pow(1-Math.abs(Math.sin((u*2+v+n*1.4)*Math.PI)),7);
+    return mix([240,240,244],[72,84,108],Math.min(1,vein*0.9+n*0.08));
+  },
+  concrete:(u,v)=>{
+    const n=fbm(u,v,8,8,9,4),s=hash(Math.floor(u*256),Math.floor(v*256),1),g=118+n*72+(s-0.5)*26;
+    return[g,g,g+3];
+  },
+  grass:(u,v)=>{
+    const n=fbm(u,v,6,6,11,4),s=vn(u,v,128,12,12);
+    return mix([36,96,32],[118,176,62],n*0.65+s*0.5);
+  },
+  sand:(u,v)=>{
+    const n=fbm(u,v,10,10,13,4),s=hash(Math.floor(u*256),Math.floor(v*256),2);
+    return mix([196,168,118],[232,210,160],n*0.8+s*0.2);
+  },
+  metal:(u,v)=>{
+    const s=vn(u,v,2,220,14)*0.6+vn(u,v,4,70,15)*0.4,g=140+s*84;
+    return[g,g,g+7];
+  },
+  fabric:(u,v)=>{
+    const x=u*32,y=v*32,over=(Math.floor(x)+Math.floor(y))&1;
+    const t=Math.sin((over?(x%1):(y%1))*Math.PI);
+    return mix([58,76,138],[132,152,214],t*0.85+vn(u,v,64,64,16)*0.15);
+  },
+  carbon:(u,v)=>{
+    const x=u*16,y=v*16,over=(Math.floor(x)+Math.floor(y))&1,t=over?(x%1):(y%1);
+    const g=26+t*46;
+    return[g,g,g+4];
+  },
+  camo:(u,v)=>{
+    const n=fbm(u,v,3,3,21,4);
+    return n<0.4?[60,72,46]:n<0.5?[108,116,70]:n<0.6?[142,122,82]:[46,44,36];
+  },
+  water:(u,v)=>{
+    const n=fbm(u,v,4,4,23,3),t=Math.sin((u*6+n*2)*Math.PI*2)*Math.sin((v*6+n*2)*Math.PI*2);
+    return mix([18,86,158],[118,206,234],0.5+0.5*t);
+  },
+  rust:(u,v)=>{
+    const n=fbm(u,v,6,6,25,5),m=fbm(u,v,3,3,26,3);
+    return mix(m>0.55?[124,62,32]:[176,94,42],[64,38,28],n*n);
+  }
+};
+function procData(name){
+  if(TEXC[name])return TEXC[name];
+  const S=256,c=document.createElement('canvas');
+  c.width=c.height=S;
+  const g=c.getContext('2d'),im=g.createImageData(S,S),f=GEN[name];
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const p=f(x/S,y/S),i=(y*S+x)*4;
+    im.data[i]=p[0];im.data[i+1]=p[1];im.data[i+2]=p[2];im.data[i+3]=255;
+  }
+  g.putImageData(im,0,0);
+  return TEXC[name]=c.toDataURL('image/png');
+}
+function syncBump(m){
+  const b=m.userData.bump||0;
+  const on=b>0&&!!m.map;
+  const was=!!m.bumpMap;
+  m.bumpMap=on?m.map:null;
+  if('bumpScale' in m)m.bumpScale=b*3;
+  if(was!==on)m.needsUpdate=true;
+}
+async function applyProcedural(m,name,rep,bump){
+  await applyImage(m,procData(name),rep);
+  m.userData.tex=name;
+  if(bump!==undefined)m.userData.bump=bump;
+  syncBump(m);
+}
+async function pickProc(name){
+  if(!sel)return;
+  const list=mats(sel).filter(m=>'map' in m&&m.color);
+  const rep=+$('#i-rep').value||1;
+  await Promise.all(list.map(m=>{m.color.set(0xffffff);return applyProcedural(m,name,rep);}));
+  refresh();
+  commit();
+}
+function buildTexGrid(){
+  const g=$('#texgrid');
+  const none=document.createElement('button');
+  none.className='tx none';
+  none.title='No texture';
+  none.setAttribute('aria-label','No texture');
+  none.dataset.tex='';
+  none.innerHTML=svg('close');
+  none.onclick=clearImage;
+  g.append(none);
+  TEXN.forEach(([label,key],i)=>{
+    const b=document.createElement('button');
+    b.className='tx';
+    b.dataset.tex=key;
+    b.title=label;
+    b.setAttribute('aria-label',label);
+    b.onclick=()=>pickProc(key);
+    g.append(b);
+    setTimeout(()=>{b.style.backgroundImage='url('+procData(key)+')';},60+i*25);
+  });
+}
+
 function imgData(file){
   return new Promise((res,rej)=>{
     const url=URL.createObjectURL(file);
@@ -811,11 +954,13 @@ function applyImage(m,data,rep){
       t.anisotropy=4;
       t.needsUpdate=true;
       m.map=t;
+      syncBump(m);
       m.needsUpdate=true;
       res();
     };
     im.onerror=()=>res();
     im.src=data;
+    delete m.userData.tex;
     m.userData.img=data;
     m.userData.rep=rep||1;
   });
@@ -834,7 +979,8 @@ async function pickImage(f){
 }
 function clearImage(){
   if(!sel)return;
-  mats(sel).forEach(m=>{if(m.map&&m.userData.img){m.map=null;delete m.userData.img;m.needsUpdate=true;}});
+  mats(sel).forEach(m=>{if(m.map&&m.userData.img){m.map=null;m.bumpMap=null;delete m.userData.img;delete m.userData.tex;m.needsUpdate=true;}});
+  refresh();
   commit();
 }
 
@@ -1100,6 +1246,16 @@ function refresh(){
   const m=mats(sel).find(x=>x.color);
   const kind=sel.userData.kind;
   $('#matbox').hidden=!m||kind==='camera'||kind==='video'||kind==='light';
+  $('#texBox').hidden=$('#matbox').hidden;
+  if(!$('#texBox').hidden){
+    const tm0=mats(sel).find(x=>x.color&&'map' in x);
+    const cur=tm0&&tm0.map?tm0.userData.tex||'':'';
+    $$('#texgrid .tx').forEach(b=>b.classList.toggle('on',b.dataset.tex===cur&&(cur!==''||!(tm0&&tm0.map))));
+    if(tm0){
+      setVal($('#i-rep'),tm0.userData.rep||1);$('#o-irep').textContent=tm0.userData.rep||1;
+      setVal($('#i-bump'),tm0.userData.bump||0);$('#o-ibump').textContent=rnd(tm0.userData.bump||0,2);
+    }
+  }
   $('#camBox').hidden=kind!=='camera';
   $('#vidBox').hidden=kind!=='video';
   $('#textBox').hidden=kind!=='text';
@@ -1542,7 +1698,7 @@ function exportOne(o){
 }
 
 function matData(m){
-  return{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,wireframe:!!m.wireframe,opacity:m.opacity,glow:m.userData.glowSync?m.emissiveIntensity:0,img:m.map?m.userData.img:undefined,rep:m.userData.rep};
+  return{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,wireframe:!!m.wireframe,opacity:m.opacity,glow:m.userData.glowSync?m.emissiveIntensity:0,img:m.map&&!m.userData.tex?m.userData.img:undefined,tex:m.map?m.userData.tex:undefined,rep:m.userData.rep,bump:m.userData.bump};
 }
 function applyMat(m,d){
   if(d.color!==undefined)m.color.setHex(d.color);
@@ -1551,7 +1707,9 @@ function applyMat(m,d){
   m.wireframe=!!d.wireframe;
   if(d.opacity!==undefined)setOpacity(m,d.opacity);
   if(d.glow>0)setGlow(m,d.glow);
-  if(d.img)applyImage(m,d.img,d.rep);
+  if(d.bump!==undefined)m.userData.bump=d.bump;
+  if(d.tex&&GEN[d.tex])applyProcedural(m,d.tex,d.rep,d.bump);
+  else if(d.img)applyImage(m,d.img,d.rep);
 }
 async function serialize(){
   const list=[];
@@ -2286,9 +2444,17 @@ $('#i-rep').addEventListener('input',e=>{
   const v=+e.target.value;
   $('#o-irep').textContent=v;
   if(!sel)return;
-  mats(sel).forEach(m=>{if(m.map&&m.userData.img){m.map.repeat.set(v,v);m.userData.rep=v;}});
+  mats(sel).forEach(m=>{if(m.map){m.map.repeat.set(v,v);m.userData.rep=v;}});
 });
 $('#i-rep').addEventListener('change',commit);
+$('#i-bump').addEventListener('input',e=>{
+  const v=+e.target.value;
+  $('#o-ibump').textContent=rnd(v,2);
+  if(!sel)return;
+  mats(sel).forEach(m=>{if(m.map){m.userData.bump=v;syncBump(m);}});
+});
+$('#i-bump').addEventListener('change',commit);
+buildTexGrid();
 $$('[data-flip]').forEach(b=>b.addEventListener('click',()=>flip(b.dataset.flip)));
 $('#x-text').addEventListener('input',e=>{
   if(!sel||sel.userData.kind!=='text')return;
