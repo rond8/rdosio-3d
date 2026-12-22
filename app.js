@@ -481,6 +481,64 @@ function togglePick(o){
 }
 function additive(e){return e.shiftKey||e.ctrlKey||e.metaKey||multiOn;}
 
+function pickMany(list,add){
+  if(!list.length)return;
+  const keepSel=add&&sel;
+  const all=keepSel?[sel,...multi,...list.filter(o=>o!==sel&&!multi.has(o))]:list;
+  select(all[0]);
+  all.slice(1).forEach(o=>multi.add(o));
+  pickBoxes();
+}
+function selectAll(){
+  const l=objects.filter(o=>o.visible);
+  if(!l.length)return;
+  pickMany(l,false);
+}
+
+const mq={on:false,x:0,y:0,live:false};
+canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!additive(e)||tc.axis)return;
+  mq.on=true;mq.live=false;mq.x=e.clientX;mq.y=e.clientY;
+  controls.enabled=false;
+},true);
+addEventListener('pointermove',e=>{
+  if(!mq.on)return;
+  if(!mq.live&&Math.hypot(e.clientX-mq.x,e.clientY-mq.y)<6)return;
+  mq.live=true;
+  const r=view.getBoundingClientRect(),m=$('#marq');
+  const x0=Math.max(r.left,Math.min(mq.x,e.clientX)),x1=Math.min(r.right,Math.max(mq.x,e.clientX));
+  const y0=Math.max(r.top,Math.min(mq.y,e.clientY)),y1=Math.min(r.bottom,Math.max(mq.y,e.clientY));
+  m.hidden=false;
+  m.style.left=(x0-r.left)+'px';m.style.top=(y0-r.top)+'px';
+  m.style.width=(x1-x0)+'px';m.style.height=(y1-y0)+'px';
+});
+function endMarquee(e){
+  if(!mq.on)return;
+  mq.on=false;
+  controls.enabled=true;
+  $('#marq').hidden=true;
+  if(!mq.live||e.type==='pointercancel')return;
+  const r=canvas.getBoundingClientRect();
+  const ax=Math.min(mq.x,e.clientX),bx=Math.max(mq.x,e.clientX),ay=Math.min(mq.y,e.clientY),by=Math.max(mq.y,e.clientY);
+  const hit=objects.filter(o=>{
+    if(!o.visible)return false;
+    const b=new THREE.Box3().setFromObject(o);
+    if(b.isEmpty())return false;
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    const v=new THREE.Vector3();
+    for(let i=0;i<8;i++){
+      v.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).project(cam);
+      if(v.z>1)return false;
+      const sx=r.left+(v.x+1)/2*r.width,sy=r.top+(1-v.y)/2*r.height;
+      x0=Math.min(x0,sx);x1=Math.max(x1,sx);y0=Math.min(y0,sy);y1=Math.max(y1,sy);
+    }
+    return x1>=ax&&x0<=bx&&y1>=ay&&y0<=by;
+  });
+  if(hit.length){pickMany(hit,true);toast(hit.length+(hit.length===1?' object':' objects')+' picked');}
+}
+addEventListener('pointerup',endMarquee);
+addEventListener('pointercancel',endMarquee);
+
 function join(){
   const list=[sel,...multi].filter(Boolean);
   if(list.length<2){toast('Pick two or more objects first: Shift+click, or press Pick more');return;}
@@ -1535,7 +1593,7 @@ const ACT={
   snap:()=>setSnap(!snapOn),
   space:()=>setSpace(!localOn),
   help:()=>showHelp(true),
-  join,separate,
+  join,separate,selall:selectAll,
   multi:()=>{multiOn=!multiOn;$('#t-multi').classList.toggle('on',multiOn);},
   anim:toggleTimeline,
   record:startRecording,
@@ -1603,6 +1661,7 @@ addEventListener('keydown',e=>{
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if(mod&&k==='y'){e.preventDefault();redo();return;}
   if(mod&&k==='s'){e.preventDefault();saveJSON();return;}
+  if(mod&&k==='a'){e.preventDefault();selectAll();return;}
   if(mod&&k==='g'){e.preventDefault();e.shiftKey?separate():join();return;}
   if(mod||e.altKey)return;
   if(e.target.matches('input[type=range]')&&k.startsWith('arrow'))return;

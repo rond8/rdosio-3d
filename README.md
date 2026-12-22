@@ -15,7 +15,7 @@ Live at https://3d.rdosio.shop
 - Import GLB, GLTF, OBJ and STL (or drop a file on the scene); export GLB, OBJ and STL
 - Render picture as PNG at 1x, 2x or 3x, with optional transparent background
 - Save and open scene files, browser save slot, and automatic session restore
-- Stick objects together: Shift+click or Pick more to choose several, Join (Ctrl+G) makes them one object that moves, turns and animates as one; Separate (Ctrl+Shift+G) splits it again
+- Stick objects together: Shift+drag a box, Ctrl+A, Shift+click or Pick more to choose several, Join (Ctrl+G) makes them one object that moves, turns and animates as one; Separate (Ctrl+Shift+G) splits it again
 - 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear or Step motion
 - Record the animation as a WebM video, or export an animated GLB (moves, spins and scales) for other 3D tools
 - Undo and redo, rename and hide objects in the list, first-run guide

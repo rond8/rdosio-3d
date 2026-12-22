@@ -38,6 +38,7 @@
 <button data-act="undo">Undo<kbd>Ctrl+Z</kbd></button>
 <button data-act="redo">Redo<kbd>Ctrl+Shift+Z</kbd></button>
 <hr>
+<button data-act="selall">Select all<kbd>Ctrl+A</kbd></button>
 <button data-act="join">Join selected (stick together)<kbd>Ctrl+G</kbd></button>
 <button data-act="separate">Separate a joined group<kbd>Ctrl+Shift+G</kbd></button>
 <hr>
@@ -82,6 +83,7 @@
 
 <main id="viewport" class="card">
 <canvas id="gl" aria-label="3D scene"></canvas>
+<div id="marq" hidden></div>
 <div id="tools" class="pill">
 <button class="pb" data-tool="select" data-ic="select" title="Select (Q)"><span>Select</span></button>
 <button class="pb" data-tool="translate" data-ic="move" title="Move (G or W)"><span>Move</span></button>
@@ -153,6 +155,7 @@
 <h3>Objects <span id="stat"></span></h3>
 <ul id="outliner"></ul>
 <p id="multinote" class="small" hidden></p>
+<div class="btns"><button class="btn" data-act="selall">Select all</button><button class="btn" data-act="deselect">Clear</button></div>
 </div>
 <p id="pempty" class="empty">Nothing selected. Click an object in the scene, or pick one from the list above.</p>
 <div id="pbody" hidden>
@@ -228,7 +231,7 @@
 <li><b>Click it</b> in the scene, then use Move, Rotate or Scale at the top. Drag the colored handles.</li>
 <li><b>Change how it looks</b> in the Object tab: color, material presets, glow and more.</li>
 <li><b>Light the scene</b> in the Scene tab, then press Render to save a picture.</li>
-<li><b>Stick objects together:</b> Shift+click (or press Pick more) to choose several, then press Join. They move, turn and animate as one. Separate splits them again.</li>
+<li><b>Stick objects together:</b> Shift+drag a box around them (or Shift+click, or press Pick more and tap), then press Join. They move, turn and animate as one. Separate splits them again.</li>
 <li><b>Animate it:</b> press Animate, select an object, move the playhead, then move or change the object. Press Space to play, or Record video to save it.</li>
 </ol>
 <h3>Mouse and touch</h3>
@@ -241,6 +244,8 @@
 <span><kbd>Q</kbd> Select tool</span>
 <span><kbd>X</kbd> / <kbd>Del</kbd> Delete</span>
 <span><kbd>Shift</kbd>+<kbd>D</kbd> Duplicate</span>
+<span><kbd>Shift</kbd>+drag Box-pick</span>
+<span><kbd>Ctrl</kbd>+<kbd>A</kbd> Select all</span>
 <span><kbd>Shift</kbd>+click Pick more</span>
 <span><kbd>Ctrl</kbd>+<kbd>G</kbd> Join (stick together)</span>
 <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> Separate</span>
