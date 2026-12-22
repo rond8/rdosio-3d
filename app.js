@@ -57,6 +57,10 @@ const IC={
   rec:'<circle cx="12" cy="12" r="6" fill="currentColor"/>',
   film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M16 9h5M3 15h5M16 15h5"/>',
   close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  unlink:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M4 4l16 16"/>',
+  group:'<rect x="3" y="3" width="10" height="10" rx="2"/><rect x="11" y="11" width="10" height="10" rx="2"/>',
+  multi:'<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M18 9v11H9"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3 3.6M6.5 7.5C3.8 9.3 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1"/>'
 };
 const svg=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||'')+'</svg>';
@@ -123,6 +127,8 @@ const tc=new TransformControls(cam,canvas);
 tc.setSize(0.85);
 scene.add(tc);
 
+const multi=new Set();
+let mboxes=[],multiOn=false;
 let sel=null,tool='select',box=null,dragged=false,moved=false,snapOn=false,localOn=false;
 let theme='dark',bgHex=null,envOn=true;
 
@@ -363,7 +369,8 @@ function snap(){
       r:[o.rotation.x,o.rotation.y,o.rotation.z],
       s:o.scale.toArray(),
       m:mats(o).map(matState),
-      k:o.userData.keys?JSON.stringify(o.userData.keys):null
+      k:o.userData.keys?JSON.stringify(o.userData.keys):null,
+      g:o.userData.kind==='group'?o.children.map(c=>({c,p:c.position.toArray(),r:[c.rotation.x,c.rotation.y,c.rotation.z],s:c.scale.toArray()})):null
     }))
   };
 }
@@ -381,6 +388,7 @@ function restore(st){
     e.m.forEach(matRestore);
     o.userData.keys=e.k?JSON.parse(e.k):undefined;
     world.add(o);
+    if(e.g)e.g.forEach(x=>{o.add(x.c);x.c.position.fromArray(x.p);x.c.rotation.set(x.r[0],x.r[1],x.r[2]);x.c.scale.fromArray(x.s);});
     objects.push(o);
   });
   select(st.sel&&objects.includes(st.sel)?st.sel:null);
@@ -433,7 +441,9 @@ function switchTab(n){
   $('#pane-scene').hidden=n!=='scene';
 }
 
-function select(o){
+function select(o,keep){
+  if(!keep)multi.clear();
+  else if(o)multi.delete(o);
   sel=o;
   if(box){scene.remove(box);box.geometry.dispose();box=null;}
   if(o){
@@ -442,11 +452,74 @@ function select(o){
     scene.add(box);
     switchTab('object');
   }else tc.detach();
-  $('#quick').hidden=!o;
   applyTool();
-  renderOutliner();
+  pickBoxes();
   refresh();
   renderTracks();
+}
+
+function pickBoxes(){
+  mboxes.forEach(b=>{scene.remove(b);b.geometry.dispose();});
+  mboxes=[...multi].map(o=>{const b=new THREE.BoxHelper(o,0x86efac);scene.add(b);return b;});
+  $('#quick').hidden=!sel;
+  $('#q-join').hidden=multi.size===0;
+  $('#q-sep').hidden=!(sel&&sel.userData.kind==='group');
+  const n=$('#multinote');
+  n.hidden=multi.size===0;
+  n.textContent=(multi.size+1)+' picked. Press Join to stick them together.';
+  renderOutliner();
+}
+function togglePick(o){
+  if(!sel){select(o);return;}
+  if(o===sel){
+    if(multi.size){const n=[...multi][0];select(n,true);}
+    else select(null);
+    return;
+  }
+  if(multi.has(o))multi.delete(o);else multi.add(o);
+  pickBoxes();
+}
+function additive(e){return e.shiftKey||e.ctrlKey||e.metaKey||multiOn;}
+
+function join(){
+  const list=[sel,...multi].filter(Boolean);
+  if(list.length<2){toast('Pick two or more objects first: Shift+click, or press Pick more');return;}
+  const b=new THREE.Box3();
+  list.forEach(o=>b.expandByObject(o));
+  const g=new THREE.Group();
+  g.userData.kind='group';
+  g.name=uniq('Group');
+  g.position.copy(b.getCenter(new THREE.Vector3()));
+  world.add(g);
+  g.updateMatrixWorld(true);
+  list.forEach(o=>{
+    objects.splice(objects.indexOf(o),1);
+    delete o.userData.keys;
+    g.attach(o);
+  });
+  objects.push(g);
+  select(g);
+  commit();
+  toast('Joined '+list.length+' objects');
+}
+function separate(){
+  if(!sel||sel.userData.kind!=='group'){toast('Select a joined group first');return;}
+  const g=sel;
+  g.updateMatrixWorld(true);
+  const kids=[...g.children];
+  objects.splice(objects.indexOf(g),1);
+  const at=objects.length;
+  kids.forEach(c=>{
+    world.attach(c);
+    c.name=uniq(c.name||'Part');
+    objects.push(c);
+  });
+  world.remove(g);
+  select(kids[0]);
+  kids.slice(1).forEach(c=>multi.add(c));
+  pickBoxes();
+  commit();
+  toast('Separated into '+kids.length+' objects');
 }
 
 function tris(){
@@ -468,8 +541,8 @@ function renderOutliner(){
   ul.textContent='';
   objects.forEach(o=>{
     const li=document.createElement('li');
-    if(o===sel)li.className='on';
-    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():'model'));
+    li.className=o===sel?'on':multi.has(o)?'also':'';
+    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():o.userData.kind==='group'?'group':'model'));
     const nm=document.createElement('span');
     nm.textContent=o.name;
     const ey=document.createElement('button');
@@ -483,7 +556,7 @@ function renderOutliner(){
       renderOutliner();
       commit();
     };
-    li.onclick=()=>select(o);
+    li.onclick=e=>{if(additive(e))togglePick(o);else select(o);};
     li.ondblclick=()=>{
       select(o);
       const i=$('#p-name');
@@ -691,9 +764,11 @@ function duplicate(){
 
 function del(){
   if(!sel)return;
-  const i=objects.indexOf(sel);
-  world.remove(sel);
-  objects.splice(i,1);
+  [sel,...multi].forEach(o=>{
+    const i=objects.indexOf(o);
+    if(i>=0)objects.splice(i,1);
+    world.remove(o);
+  });
   select(null);
   commit();
 }
@@ -777,10 +852,11 @@ canvas.addEventListener('pointerup',e=>{
   ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ndc,cam);
   const hit=ray.intersectObjects(objects.filter(o=>o.visible),true)[0];
-  if(!hit){select(null);return;}
+  if(!hit){if(!additive(e))select(null);return;}
   let o=hit.object;
   while(o&&!objects.includes(o))o=o.parent;
-  select(o||null);
+  if(!o)return;
+  if(additive(e))togglePick(o);else select(o);
 });
 
 const gltfLoader=new GLTFLoader();
@@ -907,7 +983,7 @@ async function serialize(){
     if(o.userData.prim){
       const m=o.material;
       list.push({...base,prim:o.userData.prim,material:{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,wireframe:!!m.wireframe,opacity:m.opacity,glow:m.userData.glowSync?m.emissiveIntensity:0}});
-    }else list.push({...base,glb:toB64(await exportOne(o))});
+    }else list.push({...base,kind:o.userData.kind,glb:toB64(await exportOne(o))});
   }
   return{
     app:'rdosio-3d',version:3,
@@ -937,7 +1013,7 @@ async function loadScene(d){
       const g=await new Promise((res,rej)=>gltfLoader.parse(fromB64(e.glb),'',res,rej));
       o=g.scene.children.length===1?g.scene.children[0]:g.scene;
       if(o.parent)o.parent.remove(o);
-      o.userData.kind='model';
+      o.userData.kind=e.kind==='group'?'group':'model';
       prep(o);
     }else continue;
     o.name=e.name||'Object';
@@ -1459,6 +1535,8 @@ const ACT={
   snap:()=>setSnap(!snapOn),
   space:()=>setSpace(!localOn),
   help:()=>showHelp(true),
+  join,separate,
+  multi:()=>{multiOn=!multiOn;$('#t-multi').classList.toggle('on',multiOn);},
   anim:toggleTimeline,
   record:startRecording,
   exportanim:exportAnim
@@ -1525,6 +1603,7 @@ addEventListener('keydown',e=>{
   if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if(mod&&k==='y'){e.preventDefault();redo();return;}
   if(mod&&k==='s'){e.preventDefault();saveJSON();return;}
+  if(mod&&k==='g'){e.preventDefault();e.shiftKey?separate():join();return;}
   if(mod||e.altKey)return;
   if(e.target.matches('input[type=range]')&&k.startsWith('arrow'))return;
   if(e.shiftKey&&k==='d'){e.preventDefault();duplicate();return;}
@@ -1562,6 +1641,7 @@ renderer.setAnimationLoop(now=>{
   stepPlay(now);
   controls.update();
   if(box){box.visible=!!sel&&sel.visible&&!recorder;box.update();}
+  mboxes.forEach(b=>{b.visible=!recorder;b.update();});
   renderer.render(scene,cam);
 });
 
