@@ -15,6 +15,8 @@ Live at https://3d.rdosio.shop
 - Import GLB, GLTF, OBJ and STL (or drop a file on the scene); export GLB, OBJ and STL
 - Render picture as PNG at 1x, 2x or 3x, with optional transparent background
 - Save and open scene files, browser save slot, and automatic session restore
+- 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear or Step motion
+- Record the animation as a WebM video, or export an animated GLB (moves, spins and scales) for other 3D tools
 - Undo and redo, rename and hide objects in the list, first-run guide
 
 ## Shortcuts
@@ -30,6 +32,11 @@ Live at https://3d.rdosio.shop
 | Arrow keys, PgUp, PgDn | Nudge (Shift for bigger steps) |
 | 1 / 3 / 7 / 0 | Front / Side / Top / 3D view |
 | 5 | Perspective or orthographic |
+| N | Open or close the animation timeline |
+| Space | Play or pause |
+| K | Add key |
+| , and . | Previous and next frame |
+| Home / End | Jump to start or end |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / Redo |
 | Ctrl+S | Save scene file |
 | F | Frame selected |

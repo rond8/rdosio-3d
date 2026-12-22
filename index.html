@@ -31,6 +31,8 @@
 <button data-act="exportstl">Export STL (3D printing)</button>
 <hr>
 <button data-act="snapshot">Render picture (PNG)</button>
+<button data-act="record">Record animation video (WebM)</button>
+<button data-act="exportanim">Export animated GLB</button>
 </div></div>
 <div class="menu"><button class="mb">Edit</button><div class="dd">
 <button data-act="undo">Undo<kbd>Ctrl+Z</kbd></button>
@@ -52,6 +54,7 @@
 <button data-act="camtoggle">Perspective / Orthographic<kbd>5</kbd></button>
 <button data-act="frame">Focus selected<kbd>F</kbd></button>
 <button data-act="grid">Show or hide grid</button>
+<button data-act="anim">Animation timeline<kbd>N</kbd></button>
 <button data-act="theme">Light / dark theme</button>
 </div></div>
 <div class="menu"><button class="mb">Help</button><div class="dd">
@@ -59,6 +62,7 @@
 </div></div>
 </nav>
 <span class="sp"></span>
+<button class="btn" id="b-anim" data-act="anim" data-ic="film" title="Open the animation timeline (N)"><span>Animate</span></button>
 <button class="ib" id="b-undo" data-act="undo" data-ic="undo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
 <button class="ib" id="b-redo" data-act="redo" data-ic="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
 <button class="ib" data-act="theme" data-ic="theme" title="Switch light or dark" aria-label="Switch light or dark theme"></button>
@@ -99,6 +103,38 @@
 <div id="hint">Drag to look around &middot; Right-drag to pan &middot; Scroll to zoom</div>
 <noscript><p class="ns">RDOSIO 3D needs JavaScript and WebGL to run.</p></noscript>
 </main>
+
+<section id="timeline" class="card" aria-label="Animation timeline" hidden>
+<div class="tl-bar">
+<div class="tl-grp">
+<button class="ib" id="tl-start" data-ic="skipstart" title="Go to start (Home)" aria-label="Go to start"></button>
+<button class="ib tl-play" id="tl-play" data-ic="play" title="Play or pause (Space)" aria-label="Play"></button>
+<button class="ib" id="tl-end" data-ic="skipend" title="Go to end (End)" aria-label="Go to end"></button>
+<output id="tl-time">0.00s</output>
+</div>
+<div class="tl-grp">
+<button class="btn cta" id="tl-key" data-ic="key" title="Save the pose of the selected object at this time (K)"><span>Add key</span></button>
+<button class="ib" id="tl-delkey" data-ic="trash" title="Delete the key at this time" aria-label="Delete key"></button>
+<label class="chk2" title="Automatically save a key when you move, rotate, scale or recolor"><input id="tl-auto" type="checkbox" checked><span>Auto-key</span></label>
+</div>
+<div class="tl-grp tl-opts">
+<label>Length <input id="tl-dur" type="number" min="1" max="120" step="0.5" value="5"> s</label>
+<label>FPS <select id="tl-fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+<label>Motion <select id="tl-ease"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="step">Step</option></select></label>
+<label class="chk2"><input id="tl-loop" type="checkbox" checked><span>Loop</span></label>
+</div>
+<div class="tl-grp tl-end">
+<button class="btn" id="tl-rec" data-ic="rec" title="Record the animation as a video"><span>Record video</span></button>
+<button class="ib" id="tl-close" data-ic="close" title="Close the timeline (N)" aria-label="Close timeline"></button>
+</div>
+</div>
+<div class="tl-body" id="tl-body">
+<div class="tl-row tl-rulerrow"><div class="tl-label"></div><div class="tl-lane" id="tl-ruler"></div></div>
+<div id="tl-tracks"></div>
+<div class="tl-empty" id="tl-empty">Select an object, move the playhead, then change it. Each pose is saved as a key and the object glides between keys.</div>
+<div id="tl-head"></div>
+</div>
+</section>
 
 <aside id="side" class="card">
 <nav class="tabs">
@@ -185,6 +221,7 @@
 <li><b>Click it</b> in the scene, then use Move, Rotate or Scale at the top. Drag the colored handles.</li>
 <li><b>Change how it looks</b> in the Object tab: color, material presets, glow and more.</li>
 <li><b>Light the scene</b> in the Scene tab, then press Render to save a picture.</li>
+<li><b>Animate it:</b> press Animate, select an object, move the playhead, then move or change the object. Press Space to play, or Record video to save it.</li>
 </ol>
 <h3>Mouse and touch</h3>
 <p>Drag to orbit. Right-drag or two fingers to pan. Scroll or pinch to zoom.</p>
@@ -196,6 +233,10 @@
 <span><kbd>Q</kbd> Select tool</span>
 <span><kbd>X</kbd> / <kbd>Del</kbd> Delete</span>
 <span><kbd>Shift</kbd>+<kbd>D</kbd> Duplicate</span>
+<span><kbd>N</kbd> Animation timeline</span>
+<span><kbd>Space</kbd> Play / pause</span>
+<span><kbd>K</kbd> Add key</span>
+<span><kbd>,</kbd> / <kbd>.</kbd> Previous / next frame</span>
 <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</span>
 <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> Redo</span>
 <span><kbd>Arrows</kbd> Nudge object</span>
