@@ -2806,3 +2806,26 @@ async function boot(){
 }
 await boot();
 if(!store.get(SEEN))showHelp(true);
+
+const SHUT_KEY='rdosio3d.shut';
+let shut={};
+try{shut=JSON.parse(localStorage.getItem(SHUT_KEY)||'{}');}catch(e){shut={};}
+$$('#side .grp').forEach(g=>{
+  const h=g.querySelector(':scope>h3');
+  if(!h)return;
+  const name=(g.closest('.pane')?g.closest('.pane').id:'')+':'+h.firstChild.textContent.trim();
+  const closed=name in shut?shut[name]:g.classList.contains('fold');
+  g.classList.toggle('shut',closed);
+  h.setAttribute('role','button');
+  h.tabIndex=0;
+  h.setAttribute('aria-expanded',String(!closed));
+  const flip=()=>{
+    const c=!g.classList.contains('shut');
+    g.classList.toggle('shut',c);
+    h.setAttribute('aria-expanded',String(!c));
+    shut[name]=c;
+    try{localStorage.setItem(SHUT_KEY,JSON.stringify(shut));}catch(e){}
+  };
+  h.addEventListener('click',flip);
+  h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}});
+});

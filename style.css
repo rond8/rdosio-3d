@@ -201,3 +201,11 @@ input[type=text],input[type=number],select{font-size:16px}
 .tx:hover{box-shadow:0 0 0 2px var(--a2)}
 @media (max-width:480px){.logo{display:none}}
 #outliner li button.lkon{color:var(--a)}
+#side .grp>h3:first-child{cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px}
+#side .grp>h3:first-child span{margin-left:auto;float:none}
+#side .grp>h3:first-child::after{content:"";order:9;width:7px;height:7px;margin-left:auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s}
+#side .grp>h3:first-child span+*::after,#side .grp>h3:first-child:has(span)::after{margin-left:8px}
+#side .grp.shut>h3:first-child::after{transform:rotate(-45deg)}
+#side .grp.shut>*:not(h3:first-child){display:none!important}
+#side .grp.shut>h3:first-child{margin-bottom:0}
+#side .grp>h3:first-child:hover{color:var(--a)}
