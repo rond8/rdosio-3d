@@ -46,6 +46,7 @@
 <button data-act="del">Delete<kbd>X</kbd></button>
 <button data-act="floor">Drop to floor</button>
 <button data-act="resetxf">Reset position, rotation, scale</button>
+<button data-act="lock">Lock or unlock selected</button>
 <button data-act="deselect">Deselect<kbd>Esc</kbd></button>
 </div></div>
 <div class="menu"><button class="mb">Add</button><div class="dd" id="addmenu"></div></div>
@@ -140,7 +141,7 @@
 <div class="tl-grp tl-opts">
 <label>Length <input id="tl-dur" type="number" min="1" max="120" step="0.5" value="5"> s</label>
 <label>FPS <select id="tl-fps"><option>24</option><option selected>30</option><option>60</option></select></label>
-<label>Motion <select id="tl-ease"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="step">Step</option></select></label>
+<label>Motion <select id="tl-ease"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="step">Step</option><option value="curve">Curve (smoothest)</option></select></label>
 <label class="chk2"><input id="tl-loop" type="checkbox" checked><span>Loop</span></label>
 </div>
 <div class="tl-grp tl-end">
@@ -192,6 +193,11 @@
 <label class="row"><span>Size</span><input id="x-size" type="range" min="0.2" max="3" step="0.05"><output id="o-xsize"></output></label>
 <label class="row"><span>Thickness</span><input id="x-depth" type="range" min="0.02" max="1.5" step="0.02"><output id="o-xdepth"></output></label>
 </div>
+<div class="grp" id="shapeBox" hidden>
+<h3>Shape settings</h3>
+<label class="row"><span id="sp-al">Sides</span><input id="sp-a" type="range"><output id="sp-av"></output></label>
+<label class="row"><span id="sp-bl">Top size</span><input id="sp-b" type="range"><output id="sp-bv"></output></label>
+</div>
 <div class="grp" id="litBox" hidden>
 <h3>Light</h3>
 <label class="row"><span>Color</span><input id="l-color" type="color"></label>
@@ -225,6 +231,12 @@
 <div class="row"><select id="al-mode"><option value="min">Start edges</option><option value="center">Centers</option><option value="max">End edges</option></select></div>
 <div class="btns"><button class="btn" data-act="align">Align</button><button class="btn" data-act="distribute">Space evenly</button></div>
 <p class="small">Moving one picked object moves all of them.</p>
+</div>
+<div class="grp" id="preBox">
+<h3>Quick animation</h3>
+<div class="row"><select id="pre-sel"><option value="spin">Spin around</option><option value="bounce">Bounce</option><option value="float">Float up and down</option><option value="pulse">Pulse (grow and shrink)</option><option value="swing">Swing side to side</option><option value="orbit">Orbit around the center</option><option value="shake">Shake</option><option value="grow">Pop in</option><option value="slide">Slide there and back</option></select></div>
+<div class="btns"><button class="btn cta wide" data-act="preset" data-ic="film"><span>Animate it</span></button></div>
+<p class="small">Fills the timeline with keys for the selected object. You can edit them afterwards.</p>
 </div>
 <div class="grp" id="toolBox">
 <h3>Tools</h3>
@@ -283,6 +295,19 @@
 <h3>Background</h3>
 <div id="bgsw" class="swatches" aria-label="Background colors"></div>
 <label class="row"><span>Custom</span><input id="s-bg" type="color" value="#14211b"></label>
+</div>
+<div class="grp">
+<h3>World</h3>
+<label class="row"><span>Sky</span><select id="w-mode"><option value="solid">Solid color</option><option value="gradient">Gradient</option></select></label>
+<div id="w-grad" hidden>
+<label class="row"><span>Top</span><input id="w-top" type="color" value="#5aa9f0"></label>
+<label class="row"><span>Bottom</span><input id="w-bot" type="color" value="#e4f4ea"></label>
+</div>
+<label class="row chk"><span>Fog</span><input id="w-fog" type="checkbox"></label>
+<label class="row"><span>Fog color</span><input id="w-fogc" type="color" value="#cfe6f5"></label>
+<label class="row"><span>Fog thickness</span><input id="w-fogd" type="range" min="0.005" max="0.12" step="0.005" value="0.03"><output id="o-fogd">0.03</output></label>
+<label class="row chk"><span>Solid ground</span><input id="w-ground" type="checkbox"></label>
+<label class="row"><span>Ground color</span><input id="w-groundc" type="color" value="#6fa76a"></label>
 </div>
 <div class="grp">
 <h3>Render picture</h3>

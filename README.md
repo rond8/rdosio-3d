@@ -6,7 +6,8 @@ Live at https://3d.rdosio.shop
 
 ## Features
 
-- 12 one-click shapes: Cube, Sphere, Cylinder, Cone, Torus, Plane, Capsule, Pyramid, Icosphere, Star, Heart and Ramp
+- 23 one-click shapes: Cube, Rounded cube, Sphere, Cylinder, Cone, Torus, Plane, Capsule, Pyramid, Icosphere, Diamond, Dodecahedron, Torus knot, Spring, Stairs, Arrow, Gear, Dome, Pipe, Cross, Star, Heart and Ramp
+- Shape settings: sliders for roundness, smoothness, sides, teeth, coils, steps, wall thickness and more
 - Click to select, then Move, Rotate or Scale with on-screen gizmos or typed values
 - Snap to grid, World or Local axes, keep-proportions scaling, Drop to floor, Reset
 - Look presets (Matte, Plastic, Metal, Gold, Chrome, Glass, Glow), color swatches, opacity, glow, wireframe
@@ -19,7 +20,10 @@ Live at https://3d.rdosio.shop
 - Tools: flip, mirror copy, make copies in a line or a circle, align and space picked objects evenly, move picked objects together
 - Cameras and video: add a Camera, Look through it (pick 16:9, 9:16, square and more), Render or Record from it, and animate it with keys. Add a Video screen from any MP4 or WebM that plays on a plane and follows the timeline
 - Stick objects together: Shift+drag a box, Ctrl+A, Shift+click or Pick more to choose several, Join (Ctrl+G) makes them one object that moves, turns and animates as one; Separate (Ctrl+Shift+G) splits it again
-- 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear or Step motion
+- 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear, Step or Curve (smoothest through many keys) motion
+- Quick animation: one click adds Spin, Bounce, Float, Pulse, Swing, Orbit, Shake, Pop in or Slide to the selected object
+- Lock objects with the padlock in the list so they cannot be moved or picked by accident
+- World: gradient sky, fog and a solid ground plane
 - Record the animation as a WebM video, or export an animated GLB (moves, spins and scales) for other 3D tools
 - Undo and redo, rename and hide objects in the list, first-run guide
 

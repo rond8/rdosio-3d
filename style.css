@@ -200,3 +200,4 @@ input[type=text],input[type=number],select{font-size:16px}
 .tx.on{box-shadow:0 0 0 2px var(--a)}
 .tx:hover{box-shadow:0 0 0 2px var(--a2)}
 @media (max-width:480px){.logo{display:none}}
+#outliner li button.lkon{color:var(--a)}
