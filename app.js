@@ -127,6 +127,10 @@ const tc=new TransformControls(cam,canvas);
 tc.setSize(0.85);
 scene.add(tc);
 
+const CAM=new WeakMap(),VID=new WeakMap();
+let camView=false,camObj=null,gridWas=true,vidTarget=null;
+const RAT={'16:9':16/9,'9:16':9/16,'1:1':1,'4:3':4/3,'21:9':21/9};
+const special=o=>o.userData.kind==='camera'||o.userData.kind==='video';
 const multi=new Set();
 let mboxes=[],multiOn=false;
 let sel=null,tool='select',box=null,dragged=false,moved=false,snapOn=false,localOn=false;
@@ -162,9 +166,25 @@ function setEnv(on){
   $('#s-env').checked=envOn;
 }
 
+function stageSize(){
+  const W=view.clientWidth,H0=view.clientHeight;
+  let w=W,h=H0;
+  const r=camView&&camObj?RAT[camObj.userData.ratio]:0;
+  if(r){
+    if(W/H0>r){w=Math.round(H0*r);}
+    else{h=Math.round(W/r);}
+  }
+  return[w,h,W,H0];
+}
 function resize(){
-  const w=view.clientWidth,h=view.clientHeight;
+  const [w,h,W,H0]=stageSize();
   if(!w||!h)return;
+  const letter=w!==W||h!==H0;
+  canvas.style.width=letter?w+'px':'';
+  canvas.style.height=letter?h+'px':'';
+  canvas.style.left=letter?Math.round((W-w)/2)+'px':'';
+  canvas.style.top=letter?Math.round((H0-h)/2)+'px':'';
+  view.classList.toggle('camv',camView);
   renderer.setSize(w,h,false);
   persp.aspect=w/h;
   persp.updateProjectionMatrix();
@@ -259,6 +279,7 @@ function buildUI(){
     mb.textContent=n;
     m.append(mb);
   });
+  m.insertAdjacentHTML('beforeend','<hr><button data-act="addcam">Camera</button><button data-act="addvideo">Video screen</button>');
   const sw=$('#swatches');
   QUICK.forEach(c=>{
     const b=document.createElement('button');
@@ -425,7 +446,7 @@ function scheduleAuto(){
 
 function applyTool(){
   if(tool!=='select')tc.setMode(tool);
-  const on=!!sel&&tool!=='select'&&sel.visible;
+  const on=!!sel&&tool!=='select'&&sel.visible&&!camView;
   tc.visible=on;
   tc.enabled=on;
   $$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));
@@ -442,6 +463,7 @@ function switchTab(n){
 }
 
 function select(o,keep){
+  if(camView&&o&&o.userData.kind==='camera'&&o!==camObj){camObj=o;resize();}
   if(!keep)multi.clear();
   else if(o)multi.delete(o);
   sel=o;
@@ -481,6 +503,178 @@ function togglePick(o){
 }
 function additive(e){return e.shiftKey||e.ctrlKey||e.metaKey||multiOn;}
 
+const dark=new THREE.MeshStandardMaterial({color:0x10231b,roughness:0.6});
+function updFrustum(o){
+  const c=CAM.get(o);
+  const a=RAT[o.userData.ratio]||16/9;
+  const d=1.6,hh=Math.tan(THREE.MathUtils.degToRad(o.userData.fov/2))*d,hw=hh*a;
+  const k=[[-hw,hh],[hw,hh],[hw,-hh],[-hw,-hh]].map(([x,y])=>[x,y,-d]);
+  const pts=[];
+  k.forEach((v,i)=>{pts.push(0,0,0,...v);const n=k[(i+1)%4];pts.push(...v,...n);});
+  c.frustum.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  c.frustum.geometry.computeBoundingSphere();
+}
+function makeCamera(fov,ratio){
+  const g=new THREE.Group();
+  g.userData.kind='camera';
+  g.userData.fov=fov||45;
+  g.userData.ratio=RAT[ratio]?ratio:'fit';
+  const mat=new THREE.MeshStandardMaterial({color:0x2dd4a0,roughness:0.45});
+  const helper=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.34,0.42),mat);
+  const lens=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.15,0.24,24).rotateX(Math.PI/2),dark);
+  lens.position.z=-0.3;
+  const top=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.1,0.2),mat);
+  top.position.set(0,0.22,0.05);
+  [body,lens,top].forEach(m=>{m.castShadow=true;});
+  const frustum=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x34d399}));
+  frustum.raycast=()=>{};
+  helper.add(body,lens,top,frustum);
+  const c=new THREE.PerspectiveCamera(g.userData.fov,16/9,0.05,1000);
+  g.add(helper,c);
+  CAM.set(g,{cam:c,helper,frustum});
+  g.name=uniq('Camera');
+  updFrustum(g);
+  return g;
+}
+function setHelpers(v){
+  objects.forEach(o=>{const c=CAM.get(o);if(c)c.helper.visible=v;});
+}
+function renderCam(){
+  if(camView&&camObj&&CAM.has(camObj)){
+    const c=CAM.get(camObj).cam;
+    c.fov=camObj.userData.fov;
+    c.aspect=canvas.width/canvas.height;
+    c.updateProjectionMatrix();
+    return c;
+  }
+  return cam;
+}
+function addCamera(fromView){
+  const c=makeCamera(45,'fit');
+  if(fromView){
+    c.position.copy(cam.position);
+    c.quaternion.copy(cam.quaternion);
+    if(cam===persp)c.userData.fov=persp.fov;
+  }else{
+    c.position.set(0,1.6,6);
+    c.rotation.x=-0.12;
+  }
+  updFrustum(c);
+  addObject(c);
+  select(c);
+  commit();
+  return c;
+}
+function setCamView(on){
+  if(on===camView)return;
+  if(on){
+    if(!camObj||!objects.includes(camObj)){
+      camObj=sel&&sel.userData.kind==='camera'?sel:objects.find(o=>o.userData.kind==='camera')||null;
+    }
+    if(!camObj){camObj=addCamera(true);toast('Made a camera from your current view');}
+    else if(sel&&sel.userData.kind==='camera')camObj=sel;
+    camView=true;
+    gridWas=grid.visible;
+    grid.visible=false;
+    controls.enabled=false;
+    $('#v-cam').classList.add('on');
+    $('#camtag').hidden=false;
+  }else{
+    camView=false;
+    grid.visible=gridWas;
+    controls.enabled=true;
+    $('#v-cam').classList.remove('on');
+    $('#camtag').hidden=true;
+  }
+  resize();
+  applyTool();
+  pickBoxes();
+}
+function matchCam(){
+  const o=sel&&sel.userData.kind==='camera'?sel:camObj;
+  if(!o){toast('Select a camera first');return;}
+  o.position.copy(cam.position);
+  o.quaternion.copy(cam.quaternion);
+  if(cam===persp)o.userData.fov=persp.fov;
+  updFrustum(o);
+  refresh();
+  commit();
+  toast('Camera moved to your view');
+}
+
+async function makeVideoObj(blob,opts){
+  const url=URL.createObjectURL(blob);
+  const el=document.createElement('video');
+  el.muted=!(opts&&opts.sound);
+  el.loop=!opts||opts.loop!==false;
+  el.playsInline=true;
+  el.preload='auto';
+  el.src=url;
+  await new Promise((res,rej)=>{
+    el.onloadeddata=res;
+    el.onerror=()=>rej(new Error('video'));
+    setTimeout(()=>rej(new Error('timeout')),15000);
+  });
+  const ar=(el.videoWidth||16)/(el.videoHeight||9);
+  const tex=new THREE.VideoTexture(el);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  const mat=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false});
+  const h=3/ar;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3,h),mat);
+  m.userData.kind='video';
+  m.position.set(0,h/2,0);
+  m.name=uniq((opts&&opts.name?opts.name.replace(/\.[^.]+$/,''):'Video').slice(0,24)||'Video');
+  VID.set(m,{el,blob,url,name:(opts&&opts.name)||'video',sync:!opts||opts.sync!==false});
+  el.currentTime=0.01;
+  tex.needsUpdate=true;
+  return m;
+}
+async function addVideoFile(f){
+  try{
+    if(vidTarget){
+      const o=vidTarget;vidTarget=null;
+      const old=VID.get(o);
+      const nm=await makeVideoObj(f,{name:f.name,sync:old?old.sync:true});
+      const nv=VID.get(nm);
+      o.material.map=nm.material.map;
+      o.material.needsUpdate=true;
+      o.geometry.dispose();
+      o.geometry=nm.geometry;
+      VID.set(o,nv);
+      if(old){old.el.pause();URL.revokeObjectURL(old.url);}
+      refresh();commit();
+      toast('Video replaced');
+      return;
+    }
+    const m=await makeVideoObj(f,{name:f.name});
+    m.castShadow=false;
+    addObject(m);
+    select(m);
+    commit();
+    toast('Video added. Press Play, or animate with the timeline.');
+  }catch(err){
+    toast('Could not open that video. Try an MP4 or WebM file.');
+  }
+}
+function vidToggle(){
+  const v=sel&&VID.get(sel);
+  if(!v)return;
+  if(v.el.paused)v.el.play().catch(()=>toast('The browser blocked playback. Click Play again.'));
+  else v.el.pause();
+  setTimeout(refresh,60);
+}
+function eachVideo(fn){
+  objects.forEach(o=>{const v=VID.get(o);if(v&&v.sync)fn(v.el);});
+}
+function vidSeek(){
+  eachVideo(el=>{
+    const d=el.duration||0;
+    if(!d)return;
+    el.currentTime=el.loop?tm%d:Math.min(tm,d-0.02);
+  });
+}
+
 function pickMany(list,add){
   if(!list.length)return;
   const keepSel=add&&sel;
@@ -497,7 +691,7 @@ function selectAll(){
 
 const mq={on:false,x:0,y:0,live:false};
 canvas.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!additive(e)||tc.axis)return;
+  if(e.button!==0||!additive(e)||tc.axis||camView)return;
   mq.on=true;mq.live=false;mq.x=e.clientX;mq.y=e.clientY;
   controls.enabled=false;
 },true);
@@ -515,7 +709,7 @@ addEventListener('pointermove',e=>{
 function endMarquee(e){
   if(!mq.on)return;
   mq.on=false;
-  controls.enabled=true;
+  controls.enabled=!camView;
   $('#marq').hidden=true;
   if(!mq.live||e.type==='pointercancel')return;
   const r=canvas.getBoundingClientRect();
@@ -542,6 +736,7 @@ addEventListener('pointercancel',endMarquee);
 function join(){
   const list=[sel,...multi].filter(Boolean);
   if(list.length<2){toast('Pick two or more objects first: Shift+click, or press Pick more');return;}
+  if(list.some(special)){toast('Cameras and videos cannot be joined into a group');return;}
   const b=new THREE.Box3();
   list.forEach(o=>b.expandByObject(o));
   const g=new THREE.Group();
@@ -600,7 +795,7 @@ function renderOutliner(){
   objects.forEach(o=>{
     const li=document.createElement('li');
     li.className=o===sel?'on':multi.has(o)?'also':'';
-    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():o.userData.kind==='group'?'group':'model'));
+    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():o.userData.kind==='group'?'group':o.userData.kind==='camera'?'camera':o.userData.kind==='video'?'film':'model'));
     const nm=document.createElement('span');
     nm.textContent=o.name;
     const ey=document.createElement('button');
@@ -659,7 +854,26 @@ function refresh(){
     $('#p-size').textContent=rnd(s.x,2)+' \u00D7 '+rnd(s.y,2)+' \u00D7 '+rnd(s.z,2);
   }
   const m=mats(sel).find(x=>x.color);
-  $('#matbox').hidden=!m;
+  const kind=sel.userData.kind;
+  $('#matbox').hidden=!m||kind==='camera'||kind==='video';
+  $('#camBox').hidden=kind!=='camera';
+  $('#vidBox').hidden=kind!=='video';
+  if(kind==='camera'){
+    setVal($('#c-fov'),sel.userData.fov);
+    $('#o-fov').textContent=Math.round(sel.userData.fov)+'\u00B0';
+    $('#c-ratio').value=sel.userData.ratio;
+  }
+  if(kind==='video'){
+    const v=VID.get(sel);
+    if(v){
+      $('#v-name').textContent=v.name;
+      $('#v-sync').checked=v.sync;
+      $('#v-loop').checked=v.el.loop;
+      $('#v-sound').checked=!v.el.muted;
+      $('#v-play').querySelector('span').textContent=v.el.paused?'Play':'Pause';
+      $('#v-play').firstElementChild.outerHTML=svg(v.el.paused?'play':'pause');
+    }
+  }
   if(m){
     setVal($('#p-color'),'#'+m.color.getHexString());
     setVal($('#p-rough'),m.roughness!==undefined?m.roughness:0.5);
@@ -744,7 +958,7 @@ $('#p-preset').addEventListener('change',e=>{
 });
 
 tc.addEventListener('dragging-changed',e=>{
-  controls.enabled=!e.value;
+  controls.enabled=!e.value&&!camView;
   if(e.value){dragged=true;moved=false;pause();}
   else{
     setTimeout(()=>{dragged=false;},0);
@@ -808,7 +1022,16 @@ function addPrim(type){
 
 function duplicate(){
   if(!sel)return;
+  if(sel.userData.kind==='camera'){
+    const c=makeCamera(sel.userData.fov,sel.userData.ratio);
+    c.name=uniq('Camera');
+    c.position.copy(sel.position).x+=0.6;
+    c.quaternion.copy(sel.quaternion);
+    addObject(c);select(c);setTool('translate');commit();
+    return;
+  }
   const c=sel.clone(true);
+  if(VID.has(sel))VID.set(c,VID.get(sel));
   c.traverse(n=>{
     if(n.isMesh)n.material=Array.isArray(n.material)?n.material.map(m=>m.clone()):n.material.clone();
   });
@@ -905,7 +1128,7 @@ canvas.addEventListener('pointerup',e=>{
   const d=Math.hypot(e.clientX-down.x,e.clientY-down.y);
   const g=down.g;
   down=null;
-  if(d>5||g||dragged)return;
+  if(d>5||g||dragged||camView)return;
   const r=canvas.getBoundingClientRect();
   ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
   ray.setFromCamera(ndc,cam);
@@ -963,7 +1186,8 @@ async function importFile(f){
     }else if(ext==='stl'){
       const geo=stlLoader.parse(await f.arrayBuffer());
       addModel(new THREE.Mesh(geo,toStd(null)),base);
-    }else toast('Unsupported file type: .'+ext);
+    }else if(f.type.startsWith('video/')||['mp4','webm','mov','ogv','m4v'].includes(ext))await addVideoFile(f);
+    else toast('Unsupported file type: .'+ext);
   }catch(err){
     toast('Could not import '+f.name+'. GLTF files must be self-contained, or use GLB.');
   }
@@ -971,37 +1195,38 @@ async function importFile(f){
 
 function visibleGroup(){
   const g=new THREE.Group();
-  objects.filter(o=>o.visible).forEach(o=>g.add(o.clone(true)));
+  objects.filter(o=>o.visible&&!special(o)).forEach(o=>g.add(o.clone(true)));
   g.updateMatrixWorld(true);
   return g;
 }
 function exportGLB(){
-  const list=objects.filter(o=>o.visible);
+  const list=objects.filter(o=>o.visible&&!special(o));
   if(!list.length){toast('Nothing to export');return;}
   new GLTFExporter().parse(list,r=>download(new Blob([r],{type:'model/gltf-binary'}),'scene.glb'),()=>toast('Export failed'),{binary:true});
 }
 function exportOBJ(){
-  if(!objects.some(o=>o.visible)){toast('Nothing to export');return;}
+  if(!objects.some(o=>o.visible&&!special(o))){toast('Nothing to export');return;}
   try{download(new Blob([new OBJExporter().parse(visibleGroup())],{type:'text/plain'}),'scene.obj');}
   catch(e){toast('Export failed');}
 }
 function exportSTL(){
-  if(!objects.some(o=>o.visible)){toast('Nothing to export');return;}
+  if(!objects.some(o=>o.visible&&!special(o))){toast('Nothing to export');return;}
   try{download(new Blob([new STLExporter().parse(visibleGroup(),{binary:true})],{type:'model/stl'}),'scene.stl');}
   catch(e){toast('Export failed');}
 }
 
 function snapshot(){
   const sc=+$('#r-scale').value||1,transp=$('#r-transp').checked;
-  const w=view.clientWidth,h=view.clientHeight,pr=renderer.getPixelRatio();
+  const w=canvas.clientWidth,h=canvas.clientHeight,pr=renderer.getPixelRatio();
   const hide=[tc,grid,box].filter(Boolean);
   const vis=hide.map(o=>o.visible);
   const bg=scene.background;
   hide.forEach(o=>{o.visible=false;});
+  setHelpers(false);
   if(transp)scene.background=null;
   renderer.setPixelRatio(sc);
   renderer.setSize(w,h,false);
-  renderer.render(scene,cam);
+  renderer.render(scene,renderCam());
   canvas.toBlob(b=>{
     if(b)download(b,'rdosio-3d-render.png');
     else toast('Could not save the picture');
@@ -1038,6 +1263,15 @@ async function serialize(){
   for(const o of objects){
     const base={name:o.name,visible:o.visible,position:o.position.toArray(),rotation:[o.rotation.x,o.rotation.y,o.rotation.z],scale:o.scale.toArray()};
     if(o.userData.keys&&o.userData.keys.length)base.keys=o.userData.keys;
+    if(o.userData.kind==='camera'){
+      list.push({...base,kind:'camera',fov:o.userData.fov,ratio:o.userData.ratio});
+      continue;
+    }
+    if(o.userData.kind==='video'){
+      const v=VID.get(o);
+      if(v)list.push({...base,kind:'video',video:{name:v.name,type:v.blob.type,b64:toB64(await v.blob.arrayBuffer()),loop:v.el.loop,sound:!v.el.muted,sync:v.sync}});
+      continue;
+    }
     if(o.userData.prim){
       const m=o.material;
       list.push({...base,prim:o.userData.prim,material:{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,wireframe:!!m.wireframe,opacity:m.opacity,glow:m.userData.glowSync?m.emissiveIntensity:0}});
@@ -1058,7 +1292,11 @@ async function loadScene(d){
   const next=[];
   for(const e of d.objects){
     let o;
-    if(e.prim&&PRIMS[e.prim]){
+    if(e.kind==='camera'){
+      o=makeCamera(e.fov,e.ratio);
+    }else if(e.kind==='video'&&e.video){
+      try{o=await makeVideoObj(new Blob([fromB64(e.video.b64)],{type:e.video.type||'video/webm'}),e.video);}catch(err){continue;}
+    }else if(e.prim&&PRIMS[e.prim]){
       o=makePrim(e.prim);
       const m=e.material||{};
       if(m.color!==undefined)o.material.color.setHex(m.color);
@@ -1358,6 +1596,7 @@ function syncBase(){
 function setTime(t){
   tm=Math.min(A.dur,Math.max(0,t));
   applyTime();
+  if(!playing)vidSeek();
   syncBase();
   if(box)box.update();
   updatePlayhead();
@@ -1382,13 +1621,15 @@ function setPlayUI(){
   const b=$('#tl-play');
   b.innerHTML=svg(playing?'pause':'play');
   b.setAttribute('aria-label',playing?'Pause':'Play');
+  if(playing){vidSeek();eachVideo(el=>{el.play().catch(()=>{});});}
+  else eachVideo(el=>el.pause());
 }
 function stepPlay(now){
   if(!playing)return;
   tm+=(now-lastT)/1000;
   lastT=now;
   if(tm>=A.dur){
-    if(A.loop&&!recorder)tm%=A.dur;
+    if(A.loop&&!recorder){tm%=A.dur;vidSeek();}
     else{
       tm=A.dur;
       applyTime();
@@ -1464,7 +1705,7 @@ function autoKey(){
 
 
 function exportAnim(){
-  const list=objects.filter(o=>o.visible);
+  const list=objects.filter(o=>o.visible&&!special(o));
   if(!list.length){toast('Nothing to export');return;}
   if(!objects.some(hasKeys)){toast('No animation yet. Add keys first.');return;}
   pause();
@@ -1593,6 +1834,12 @@ const ACT={
   snap:()=>setSnap(!snapOn),
   space:()=>setSpace(!localOn),
   help:()=>showHelp(true),
+  addcam:()=>addCamera(false),
+  addvideo:()=>{vidTarget=null;$('#fv').click();},
+  vidchange:()=>{if(sel&&VID.has(sel)){vidTarget=sel;$('#fv').click();}},
+  vidplay:vidToggle,
+  camview:()=>setCamView(!camView),
+  camset:matchCam,
   join,separate,selall:selectAll,
   multi:()=>{multiOn=!multiOn;$('#t-multi').classList.toggle('on',multiOn);},
   anim:toggleTimeline,
@@ -1679,7 +1926,7 @@ addEventListener('keydown',e=>{
   else if(k==='r'||k==='e')setTool('rotate');
   else if(k==='s')setTool('scale');
   else if(k==='q')setTool('select');
-  else if(k==='escape')select(null);
+  else if(k==='escape'){if(camView)setCamView(false);else select(null);}
   else if(k==='x'||k==='delete'||k==='backspace'){e.preventDefault();del();}
   else if(k==='f')frame();
   else if(k==='?')showHelp(true);
@@ -1699,9 +1946,11 @@ addEventListener('keydown',e=>{
 renderer.setAnimationLoop(now=>{
   stepPlay(now);
   controls.update();
-  if(box){box.visible=!!sel&&sel.visible&&!recorder;box.update();}
-  mboxes.forEach(b=>{b.visible=!recorder;b.update();});
-  renderer.render(scene,cam);
+  if(box){box.visible=!!sel&&sel.visible&&!recorder&&!camView;box.update();}
+  mboxes.forEach(b=>{b.visible=!recorder&&!camView;b.update();});
+  if(camView&&(!camObj||!objects.includes(camObj)))setCamView(false);
+  setHelpers(!camView&&!recorder);
+  renderer.render(scene,renderCam());
 });
 
 resize();
@@ -1712,6 +1961,28 @@ syncCamUI();
 setSnap(false);
 setSpace(false);
 histUI();
+
+$('#fv').addEventListener('change',async e=>{
+  const f=e.target.files[0];
+  e.target.value='';
+  if(f)await addVideoFile(f);
+});
+$('#c-fov').addEventListener('input',e=>{
+  if(!sel||sel.userData.kind!=='camera')return;
+  sel.userData.fov=+e.target.value;
+  $('#o-fov').textContent=Math.round(sel.userData.fov)+'\u00B0';
+  updFrustum(sel);
+});
+$('#c-fov').addEventListener('change',commit);
+$('#c-ratio').addEventListener('change',e=>{
+  if(!sel||sel.userData.kind!=='camera')return;
+  sel.userData.ratio=e.target.value;
+  updFrustum(sel);
+  if(camView&&camObj===sel)resize();
+});
+$('#v-sync').addEventListener('change',e=>{const v=sel&&VID.get(sel);if(v)v.sync=e.target.checked;});
+$('#v-loop').addEventListener('change',e=>{const v=sel&&VID.get(sel);if(v)v.el.loop=e.target.checked;});
+$('#v-sound').addEventListener('change',e=>{const v=sel&&VID.get(sel);if(v)v.el.muted=!e.target.checked;});
 
 async function boot(){
   const saved=store.get(AUTO);

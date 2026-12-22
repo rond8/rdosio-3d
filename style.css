@@ -189,3 +189,7 @@ input[type=text],input[type=number],select{font-size:16px}
 #outliner li.also{background:color-mix(in srgb,var(--a) 22%,transparent);outline:1px solid var(--a)}
 @media (max-width:1500px){#quick .pb span{display:none}#quick .pb{padding:8px 10px}}
 #marq{position:absolute;z-index:6;border:1.5px solid var(--a);background:color-mix(in srgb,var(--a) 18%,transparent);border-radius:4px;pointer-events:none}
+#viewport.camv{background:#04100b}
+#camtag{top:auto;bottom:12px;left:12px;padding:8px 12px;color:var(--a);font-weight:600;z-index:5}
+#viewport.camv #hint{display:none}
+@media (max-width:860px){#camtag{top:auto;bottom:10px;left:8px;right:auto}}

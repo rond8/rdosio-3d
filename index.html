@@ -76,6 +76,10 @@
 <aside id="shapes" class="card">
 <h2>Shapes</h2>
 <div id="shapegrid"></div>
+<h2>Camera &amp; video</h2>
+<button class="btn wide" data-act="addcam" data-ic="camera"><span>Camera</span></button>
+<button class="btn wide" data-act="addvideo" data-ic="film"><span>Video</span></button>
+<p class="small">Add a camera to frame shots. Add a video to play a clip on a screen in your scene.</p>
 <h2>Models</h2>
 <button class="btn wide" data-act="import" data-ic="upload"><span>Import</span></button>
 <p class="small">GLB, GLTF, OBJ or STL. You can also drop a file on the scene.</p>
@@ -98,6 +102,8 @@
 <button class="pb" data-view="front" title="Front view (1)"><span>Front</span></button>
 <button class="pb" data-view="side" title="Side view (3)"><span>Side</span></button>
 <button class="pb" data-view="top" title="Top view (7)"><span>Top</span></button>
+<button class="pb" id="v-cam" data-act="camview" data-ic="camera" title="See through a camera (Esc to leave)"><span>Camera</span></button>
+<i class="vsep"></i>
 <button class="pb" data-view="iso" title="3D view (0)"><span>3D</span></button>
 </div>
 <div id="quick" class="pill" hidden>
@@ -108,6 +114,7 @@
 <button class="pb" data-act="frame" data-ic="focus" title="Focus (F)"><span>Focus</span></button>
 <button class="pb danger" data-act="del" data-ic="trash" title="Delete (X)"><span>Delete</span></button>
 </div>
+<div id="camtag" class="pill" hidden>Camera view &middot; press Esc to leave</div>
 <div id="hint">Drag to look around &middot; Right-drag to pan &middot; Scroll to zoom</div>
 <noscript><p class="ns">RDOSIO 3D needs JavaScript and WebGL to run.</p></noscript>
 </main>
@@ -173,6 +180,22 @@
 <div class="xyz"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="0" aria-label="Scale X"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="1" aria-label="Scale Y"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="2" aria-label="Scale Z"></div>
 <label class="row chk"><span>Keep proportions</span><input id="p-uni" type="checkbox" checked></label>
 <div class="btns"><button class="btn" data-act="resetxf">Reset</button><button class="btn" data-act="floor">Drop to floor</button></div>
+</div>
+<div class="grp" id="camBox" hidden>
+<h3>Camera</h3>
+<label class="row"><span>Zoom (FOV)</span><input id="c-fov" type="range" min="15" max="120" step="1"><output id="o-fov"></output></label>
+<label class="row"><span>Picture shape</span><select id="c-ratio"><option value="fit">Fit window</option><option value="16:9">Wide 16:9</option><option value="9:16">Tall 9:16</option><option value="1:1">Square 1:1</option><option value="4:3">Classic 4:3</option><option value="21:9">Cinema 21:9</option></select></label>
+<div class="btns"><button class="btn cta" data-act="camview" data-ic="camera"><span>Look through</span></button><button class="btn" data-act="camset">Match my view</button></div>
+<p class="small">Look through the camera, then Render or Record video to capture what it sees. Animate the camera with keys to make a camera move.</p>
+</div>
+<div class="grp" id="vidBox" hidden>
+<h3>Video</h3>
+<div class="row"><span>File</span><output id="v-name" class="left"></output></div>
+<div class="btns"><button class="btn cta" id="v-play" data-act="vidplay" data-ic="play"><span>Play</span></button><button class="btn" data-act="vidchange">Change video</button></div>
+<label class="row chk"><span>Follow timeline</span><input id="v-sync" type="checkbox" checked></label>
+<label class="row chk"><span>Loop</span><input id="v-loop" type="checkbox" checked></label>
+<label class="row chk"><span>Sound</span><input id="v-sound" type="checkbox"></label>
+<p class="small">With Follow timeline on, the video plays and scrubs together with your animation. Sound plays here but is not included in recorded videos.</p>
 </div>
 <div class="grp" id="matbox">
 <h3>Look</h3>
@@ -270,6 +293,7 @@
 <div id="toast" role="status"></div>
 <input id="fi" type="file" accept=".glb,.gltf,.obj,.stl" multiple hidden>
 <input id="fj" type="file" accept=".json,application/json" hidden>
+<input id="fv" type="file" accept="video/*" hidden>
 <script type="module" src="app.js"></script>
 </body>
 </html>
