@@ -15,6 +15,8 @@ Live at https://3d.rdosio.shop
 - Import GLB, GLTF, OBJ and STL (or drop a file on the scene); export GLB, OBJ and STL
 - Render picture as PNG at 1x, 2x or 3x, with optional transparent background
 - Save and open scene files, browser save slot, and automatic session restore
+- 3D text (any words, size, thickness), lamps and spotlights with color, brightness and shadows, and pictures wrapped on any surface (with tiling)
+- Tools: flip, mirror copy, make copies in a line or a circle, align and space picked objects evenly, move picked objects together
 - Cameras and video: add a Camera, Look through it (pick 16:9, 9:16, square and more), Render or Record from it, and animate it with keys. Add a Video screen from any MP4 or WebM that plays on a plane and follows the timeline
 - Stick objects together: Shift+drag a box, Ctrl+A, Shift+click or Pick more to choose several, Join (Ctrl+G) makes them one object that moves, turns and animates as one; Separate (Ctrl+Shift+G) splits it again
 - 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear or Step motion

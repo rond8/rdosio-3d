@@ -38,7 +38,7 @@ h2{margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spaci
 #shapes{grid-area:shapes;padding:10px 8px;overflow-y:auto;min-height:0}
 #shapes h2{margin:2px 2px 8px}
 #shapes h2:not(:first-child){margin-top:14px}
-#shapegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#shapegrid,#extragrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .shape{min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 7px;border-radius:11px;background:var(--panel2);border:1px solid transparent;font-size:11px}
 .shape svg{width:24px;height:24px;color:var(--a)}
 .shape:hover{border-color:var(--a)}
@@ -171,7 +171,7 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--lin
 .dd button{padding:11px 12px}
 #shapes{display:flex;gap:8px;align-items:center;overflow-x:auto;overflow-y:hidden;padding:8px}
 #shapes h2,#shapes .small{display:none}
-#shapegrid{display:flex;gap:6px}
+#shapegrid,#extragrid{display:flex;gap:6px}
 .shape{min-width:62px}
 #shapes .wide{width:auto;flex:none;min-width:64px;height:100%}
 #shapes .wide span{display:none}
@@ -193,3 +193,4 @@ input[type=text],input[type=number],select{font-size:16px}
 #camtag{top:auto;bottom:12px;left:12px;padding:8px 12px;color:var(--a);font-weight:600;z-index:5}
 #viewport.camv #hint{display:none}
 @media (max-width:860px){#camtag{top:auto;bottom:10px;left:8px;right:auto}}
+.seg{display:flex;gap:4px;margin-left:auto}.seg .btn{padding:6px 12px}
