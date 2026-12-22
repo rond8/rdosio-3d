@@ -1,31 +1,36 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>RDOSIO 3D – Browser 3D Modeling and Scene Editor</title>
-<meta name="description" content="A lightweight Blender-inspired 3D editor that runs in your browser. Add primitives, move, rotate and scale, set materials and lights, import GLB, GLTF and OBJ, export GLB and render PNG snapshots.">
-<meta name="theme-color" content="#232323">
+<title>RDOSIO 3D – Free Online 3D Editor</title>
+<meta name="description" content="A free, easy 3D editor that runs in your browser. Add shapes, move, rotate and scale them, change colors and materials, light the scene, import and export 3D files and save PNG renders.">
+<meta name="theme-color" content="#0f1a15" id="themeMeta">
 <link rel="canonical" href="https://3d.rdosio.shop/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23232323'/%3E%3Cpath d='M16 5l9 5v12l-9 5-9-5V10z' fill='none' stroke='%23e87d0d' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M7 10l9 5 9-5M16 15v12' fill='none' stroke='%23e87d0d' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2310b981'/%3E%3Cpath d='M16 6l9 5v10l-9 5-9-5V11z' fill='none' stroke='%23032a1c' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M7 11l9 5 9-5M16 16v10' fill='none' stroke='%23032a1c' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="app">
-<header id="menubar">
-<span class="brand">RDOSIO 3D</span>
+
+<header id="top">
+<div class="logo"><span class="mark" data-ic="logo"></span><b>RDOSIO</b><em>3D</em></div>
+<nav id="menus">
 <div class="menu"><button class="mb">File</button><div class="dd">
-<button data-act="new">New Scene</button>
+<button data-act="new">New scene</button>
 <hr>
-<button data-act="savejson">Save Scene JSON<kbd>Ctrl+S</kbd></button>
-<button data-act="loadjson">Load Scene JSON</button>
-<button data-act="savelocal">Save to Browser</button>
-<button data-act="loadlocal">Load from Browser</button>
+<button data-act="savejson">Save scene file<kbd>Ctrl+S</kbd></button>
+<button data-act="loadjson">Open scene file</button>
+<button data-act="savelocal">Save in this browser</button>
+<button data-act="loadlocal">Open from this browser</button>
 <hr>
-<button data-act="import">Import GLB / GLTF / OBJ</button>
+<button data-act="import">Import model</button>
 <button data-act="exportglb">Export GLB</button>
-<button data-act="snapshot">Render Snapshot (PNG)</button>
+<button data-act="exportobj">Export OBJ</button>
+<button data-act="exportstl">Export STL (3D printing)</button>
+<hr>
+<button data-act="snapshot">Render picture (PNG)</button>
 </div></div>
 <div class="menu"><button class="mb">Edit</button><div class="dd">
 <button data-act="undo">Undo<kbd>Ctrl+Z</kbd></button>
@@ -33,95 +38,180 @@
 <hr>
 <button data-act="dup">Duplicate<kbd>Shift+D</kbd></button>
 <button data-act="del">Delete<kbd>X</kbd></button>
+<button data-act="floor">Drop to floor</button>
+<button data-act="resetxf">Reset position, rotation, scale</button>
 <button data-act="deselect">Deselect<kbd>Esc</kbd></button>
 </div></div>
-<div class="menu"><button class="mb">Add</button><div class="dd">
-<button data-add="Cube">Cube</button>
-<button data-add="Sphere">Sphere</button>
-<button data-add="Cylinder">Cylinder</button>
-<button data-add="Cone">Cone</button>
-<button data-add="Torus">Torus</button>
-<button data-add="Plane">Plane</button>
-</div></div>
+<div class="menu"><button class="mb">Add</button><div class="dd" id="addmenu"></div></div>
 <div class="menu"><button class="mb">View</button><div class="dd">
-<button data-act="persp">Perspective</button>
-<button data-act="ortho">Orthographic</button>
+<button data-view="front">Front<kbd>1</kbd></button>
+<button data-view="side">Side<kbd>3</kbd></button>
+<button data-view="top">Top<kbd>7</kbd></button>
+<button data-view="iso">3D view<kbd>0</kbd></button>
 <hr>
-<button data-act="frame">Frame Selected<kbd>F</kbd></button>
-<button data-act="grid">Toggle Grid</button>
+<button data-act="camtoggle">Perspective / Orthographic<kbd>5</kbd></button>
+<button data-act="frame">Focus selected<kbd>F</kbd></button>
+<button data-act="grid">Show or hide grid</button>
+<button data-act="theme">Light / dark theme</button>
 </div></div>
+<div class="menu"><button class="mb">Help</button><div class="dd">
+<button data-act="help">Tips and shortcuts<kbd>?</kbd></button>
+</div></div>
+</nav>
 <span class="sp"></span>
-<span id="stat">0 objects</span>
+<button class="ib" id="b-undo" data-act="undo" data-ic="undo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+<button class="ib" id="b-redo" data-act="redo" data-ic="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
+<button class="ib" data-act="theme" data-ic="theme" title="Switch light or dark" aria-label="Switch light or dark theme"></button>
+<button class="btn cta" data-act="snapshot" data-ic="camera" title="Save the view as a PNG picture"><span>Render</span></button>
 </header>
 
-<aside id="shelf">
-<button data-tool="select" title="Select (Q)">&#8598;</button>
-<button data-tool="translate" title="Move (G or W)">&#10021;</button>
-<button data-tool="rotate" title="Rotate (R or E)">&#10227;</button>
-<button data-tool="scale" title="Scale (S)">&#10530;</button>
-<i class="sep"></i>
-<button data-add="Cube" title="Add Cube">&#9635;</button>
-<button data-add="Sphere" title="Add Sphere">&#9711;</button>
-<button data-add="Cylinder" title="Add Cylinder">&#9645;</button>
-<button data-add="Cone" title="Add Cone">&#9651;</button>
-<button data-add="Torus" title="Add Torus">&#9678;</button>
-<button data-add="Plane" title="Add Plane">&#9649;</button>
-<i class="sep"></i>
-<button data-act="dup" title="Duplicate (Shift+D)">&#10697;</button>
-<button data-act="del" title="Delete (X)">&#10005;</button>
-<i class="sep"></i>
-<button data-act="camtoggle" id="camBtn" title="Toggle Perspective / Orthographic">P</button>
+<aside id="shapes" class="card">
+<h2>Shapes</h2>
+<div id="shapegrid"></div>
+<h2>Models</h2>
+<button class="btn wide" data-act="import" data-ic="upload"><span>Import</span></button>
+<p class="small">GLB, GLTF, OBJ or STL. You can also drop a file on the scene.</p>
 </aside>
 
-<main id="viewport">
-<canvas id="gl" aria-label="3D viewport"></canvas>
-<div id="hint">G Move &middot; R Rotate &middot; S Scale &middot; Shift+D Duplicate &middot; X Delete &middot; Ctrl+Z Undo</div>
+<main id="viewport" class="card">
+<canvas id="gl" aria-label="3D scene"></canvas>
+<div id="tools" class="pill">
+<button class="pb" data-tool="select" data-ic="select" title="Select (Q)"><span>Select</span></button>
+<button class="pb" data-tool="translate" data-ic="move" title="Move (G or W)"><span>Move</span></button>
+<button class="pb" data-tool="rotate" data-ic="rotate" title="Rotate (R or E)"><span>Rotate</span></button>
+<button class="pb" data-tool="scale" data-ic="scale" title="Scale (S)"><span>Scale</span></button>
+<i class="vsep"></i>
+<button class="pb" id="t-snap" data-act="snap" data-ic="snap" title="Snap to steps"><span>Snap</span></button>
+<button class="pb" id="t-space" data-act="space" data-ic="globe" title="Move along world or object axes"><span>World</span></button>
+</div>
+<div id="views" class="pill">
+<button class="pb" data-view="front" title="Front view (1)"><span>Front</span></button>
+<button class="pb" data-view="side" title="Side view (3)"><span>Side</span></button>
+<button class="pb" data-view="top" title="Top view (7)"><span>Top</span></button>
+<button class="pb" data-view="iso" title="3D view (0)"><span>3D</span></button>
+</div>
+<div id="quick" class="pill" hidden>
+<button class="pb" data-act="dup" data-ic="copy" title="Duplicate (Shift+D)"><span>Duplicate</span></button>
+<button class="pb" data-act="floor" data-ic="drop" title="Drop to floor"><span>Floor</span></button>
+<button class="pb" data-act="frame" data-ic="focus" title="Focus (F)"><span>Focus</span></button>
+<button class="pb danger" data-act="del" data-ic="trash" title="Delete (X)"><span>Delete</span></button>
+</div>
+<div id="hint">Drag to look around &middot; Right-drag to pan &middot; Scroll to zoom</div>
 <noscript><p class="ns">RDOSIO 3D needs JavaScript and WebGL to run.</p></noscript>
 </main>
 
-<aside id="side">
-<section>
-<h2>Outliner</h2>
+<aside id="side" class="card">
+<nav class="tabs">
+<button data-tab="object" class="on">Object</button>
+<button data-tab="scene">Scene</button>
+</nav>
+
+<div class="pane" id="pane-object">
+<div class="grp">
+<h3>Objects <span id="stat"></span></h3>
 <ul id="outliner"></ul>
-</section>
-<section>
-<h2>Properties</h2>
-<p id="pempty">Select an object to edit it.</p>
+</div>
+<p id="pempty" class="empty">Nothing selected. Click an object in the scene, or pick one from the list above.</p>
 <div id="pbody" hidden>
+<div class="grp">
+<h3>Object</h3>
 <label class="row"><span>Name</span><input id="p-name" type="text" autocomplete="off"></label>
+<div class="row"><span>Size</span><output id="p-size" class="left"></output></div>
+</div>
+<div class="grp">
 <h3>Position</h3>
 <div class="xyz"><input type="number" step="0.1" data-t="position" data-i="0" aria-label="Position X"><input type="number" step="0.1" data-t="position" data-i="1" aria-label="Position Y"><input type="number" step="0.1" data-t="position" data-i="2" aria-label="Position Z"></div>
-<h3>Rotation (degrees)</h3>
-<div class="xyz"><input type="number" step="1" data-t="rotation" data-i="0" aria-label="Rotation X"><input type="number" step="1" data-t="rotation" data-i="1" aria-label="Rotation Y"><input type="number" step="1" data-t="rotation" data-i="2" aria-label="Rotation Z"></div>
-<h3>Scale</h3>
+<h3 class="gap">Rotation (degrees)</h3>
+<div class="xyz"><input type="number" step="5" data-t="rotation" data-i="0" aria-label="Rotation X"><input type="number" step="5" data-t="rotation" data-i="1" aria-label="Rotation Y"><input type="number" step="5" data-t="rotation" data-i="2" aria-label="Rotation Z"></div>
+<h3 class="gap">Scale</h3>
 <div class="xyz"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="0" aria-label="Scale X"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="1" aria-label="Scale Y"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="2" aria-label="Scale Z"></div>
-<div id="matbox">
-<h3>Material</h3>
+<label class="row chk"><span>Keep proportions</span><input id="p-uni" type="checkbox" checked></label>
+<div class="btns"><button class="btn" data-act="resetxf">Reset</button><button class="btn" data-act="floor">Drop to floor</button></div>
+</div>
+<div class="grp" id="matbox">
+<h3>Look</h3>
+<label class="row"><span>Preset</span><select id="p-preset"><option value="">Choose a preset</option><option value="matte">Matte</option><option value="plastic">Plastic</option><option value="metal">Metal</option><option value="gold">Gold</option><option value="chrome">Chrome</option><option value="glass">Glass</option><option value="glow">Glow</option></select></label>
 <label class="row"><span>Color</span><input id="p-color" type="color"></label>
+<div id="swatches" class="swatches" aria-label="Quick colors"></div>
 <label class="row"><span>Roughness</span><input id="p-rough" type="range" min="0" max="1" step="0.01"><output id="o-rough"></output></label>
 <label class="row"><span>Metalness</span><input id="p-metal" type="range" min="0" max="1" step="0.01"><output id="o-metal"></output></label>
+<label class="row"><span>Opacity</span><input id="p-op" type="range" min="0.05" max="1" step="0.01"><output id="o-op"></output></label>
+<label class="row"><span>Glow</span><input id="p-glow" type="range" min="0" max="3" step="0.05"><output id="o-glow"></output></label>
 <label class="row chk"><span>Wireframe</span><input id="p-wire" type="checkbox"></label>
 </div>
 </div>
-</section>
-<section>
-<h2>Scene</h2>
+</div>
+
+<div class="pane" id="pane-scene" hidden>
+<div class="grp">
 <h3>Camera</h3>
 <label class="row"><span>Type</span><select id="s-cam"><option value="persp">Perspective</option><option value="ortho">Orthographic</option></select></label>
-<label class="row chk"><span>Grid</span><input id="s-grid" type="checkbox" checked></label>
-<h3>Directional light</h3>
-<label class="row"><span>Intensity</span><input id="s-dint" type="range" min="0" max="5" step="0.05" value="2.2"><output id="o-dint"></output></label>
+<label class="row chk"><span>Show grid</span><input id="s-grid" type="checkbox" checked></label>
+</div>
+<div class="grp">
+<h3>Sun light</h3>
+<label class="row"><span>Strength</span><input id="s-dint" type="range" min="0" max="5" step="0.05" value="2"><output id="o-dint"></output></label>
 <label class="row"><span>Direction</span><input id="s-daz" type="range" min="0" max="360" step="1" value="45"><output id="o-daz"></output></label>
-<label class="row"><span>Elevation</span><input id="s-del" type="range" min="5" max="90" step="1" value="55"><output id="o-del"></output></label>
+<label class="row"><span>Height</span><input id="s-del" type="range" min="5" max="90" step="1" value="55"><output id="o-del"></output></label>
 <label class="row"><span>Color</span><input id="s-dcol" type="color" value="#ffffff"></label>
 <label class="row chk"><span>Shadows</span><input id="s-dsh" type="checkbox" checked></label>
+</div>
+<div class="grp">
 <h3>Ambient light</h3>
-<label class="row"><span>Intensity</span><input id="s-aint" type="range" min="0" max="2" step="0.01" value="0.45"><output id="o-aint"></output></label>
-</section>
+<label class="row"><span>Strength</span><input id="s-aint" type="range" min="0" max="2" step="0.01" value="0.3"><output id="o-aint"></output></label>
+<label class="row chk"><span>Reflections</span><input id="s-env" type="checkbox" checked></label>
+<p class="small">Reflections make metal and shiny materials look right.</p>
+</div>
+<div class="grp">
+<h3>Background</h3>
+<div id="bgsw" class="swatches" aria-label="Background colors"></div>
+<label class="row"><span>Custom</span><input id="s-bg" type="color" value="#14211b"></label>
+</div>
+<div class="grp">
+<h3>Render picture</h3>
+<label class="row"><span>Size</span><select id="r-scale"><option value="1">Normal</option><option value="2" selected>Large (2x)</option><option value="3">Huge (3x)</option></select></label>
+<label class="row chk"><span>Transparent</span><input id="r-transp" type="checkbox"></label>
+<div class="btns"><button class="btn cta wide" data-act="snapshot" data-ic="camera"><span>Save PNG</span></button></div>
+</div>
+</div>
 </aside>
 </div>
+
+<div id="help" class="modal" hidden>
+<div class="box" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+<h2 id="helpTitle">Welcome to RDOSIO 3D</h2>
+<ol class="steps">
+<li><b>Pick a shape</b> from the Shapes panel on the left.</li>
+<li><b>Click it</b> in the scene, then use Move, Rotate or Scale at the top. Drag the colored handles.</li>
+<li><b>Change how it looks</b> in the Object tab: color, material presets, glow and more.</li>
+<li><b>Light the scene</b> in the Scene tab, then press Render to save a picture.</li>
+</ol>
+<h3>Mouse and touch</h3>
+<p>Drag to orbit. Right-drag or two fingers to pan. Scroll or pinch to zoom.</p>
+<h3>Shortcuts</h3>
+<div class="keys">
+<span><kbd>G</kbd> / <kbd>W</kbd> Move</span>
+<span><kbd>R</kbd> / <kbd>E</kbd> Rotate</span>
+<span><kbd>S</kbd> Scale</span>
+<span><kbd>Q</kbd> Select tool</span>
+<span><kbd>X</kbd> / <kbd>Del</kbd> Delete</span>
+<span><kbd>Shift</kbd>+<kbd>D</kbd> Duplicate</span>
+<span><kbd>Ctrl</kbd>+<kbd>Z</kbd> Undo</span>
+<span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> Redo</span>
+<span><kbd>Arrows</kbd> Nudge object</span>
+<span><kbd>PgUp</kbd> / <kbd>PgDn</kbd> Up or down</span>
+<span><kbd>F</kbd> Focus selected</span>
+<span><kbd>1</kbd> <kbd>3</kbd> <kbd>7</kbd> <kbd>0</kbd> Views</span>
+<span><kbd>5</kbd> Perspective or ortho</span>
+<span><kbd>Ctrl</kbd>+<kbd>S</kbd> Save scene file</span>
+</div>
+<p class="small">Your work is saved automatically in this browser. Use File, Save scene file to keep a copy.</p>
+<button class="btn cta wide" id="helpClose">Start creating</button>
+</div>
+</div>
+
 <div id="toast" role="status"></div>
-<input id="fi" type="file" accept=".glb,.gltf,.obj" multiple hidden>
+<input id="fi" type="file" accept=".glb,.gltf,.obj,.stl" multiple hidden>
 <input id="fj" type="file" accept=".json,application/json" hidden>
 <script type="module" src="app.js"></script>
 </body>

@@ -1,20 +1,21 @@
 # RDOSIO 3D
 
-A lightweight, Blender-inspired 3D modeling and scene editor that runs entirely in the browser. No build step.
+A friendly, green 3D modeling and scene editor that runs entirely in your browser. No build step, no sign-up.
 
 Live at https://3d.rdosio.shop
 
 ## Features
 
-- Add Cube, Sphere, Cylinder, Cone, Torus and Plane
-- Click to select in the viewport or the outliner
-- Move, rotate and scale with on-screen gizmos or the properties panel
-- Color, roughness, metalness and wireframe per object
-- Directional and ambient light controls, soft shadows, perspective and orthographic cameras
-- Import GLB, GLTF and OBJ, export GLB
-- Save and load scene JSON, or keep a scene in browser storage
-- Render Snapshot downloads the viewport as a PNG
-- Undo and redo
+- 12 one-click shapes: Cube, Sphere, Cylinder, Cone, Torus, Plane, Capsule, Pyramid, Icosphere, Star, Heart and Ramp
+- Click to select, then Move, Rotate or Scale with on-screen gizmos or typed values
+- Snap to grid, World or Local axes, keep-proportions scaling, Drop to floor, Reset
+- Look presets (Matte, Plastic, Metal, Gold, Chrome, Glass, Glow), color swatches, opacity, glow, wireframe
+- Sun and ambient light, soft shadows, reflections, background colors, dark and light theme
+- Front, Side, Top and 3D view buttons, perspective and orthographic cameras
+- Import GLB, GLTF, OBJ and STL (or drop a file on the scene); export GLB, OBJ and STL
+- Render picture as PNG at 1x, 2x or 3x, with optional transparent background
+- Save and open scene files, browser save slot, and automatic session restore
+- Undo and redo, rename and hide objects in the list, first-run guide
 
 ## Shortcuts
 
@@ -26,9 +27,13 @@ Live at https://3d.rdosio.shop
 | Q | Select tool |
 | X or Delete | Delete |
 | Shift+D | Duplicate |
+| Arrow keys, PgUp, PgDn | Nudge (Shift for bigger steps) |
+| 1 / 3 / 7 / 0 | Front / Side / Top / 3D view |
+| 5 | Perspective or orthographic |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / Redo |
-| Ctrl+S | Save scene JSON |
+| Ctrl+S | Save scene file |
 | F | Frame selected |
+| ? | Help |
 | Esc | Deselect |
 
 ## Run locally
