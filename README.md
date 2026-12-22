@@ -23,6 +23,8 @@ Live at https://3d.rdosio.shop
 - Record the animation as a WebM video, or export an animated GLB (moves, spins and scales) for other 3D tools
 - Undo and redo, rename and hide objects in the list, first-run guide
 
+Move around freely: right-drag or middle-drag to move the view, scroll to zoom toward the pointer, double-click to travel to a spot, or press the arrow keys (with nothing selected). The grid and shadows follow you.
+
 ## Shortcuts
 
 | Key | Action |

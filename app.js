@@ -95,6 +95,13 @@ const controls=new OrbitControls(cam,canvas);
 controls.enableDamping=true;
 controls.dampingFactor=0.12;
 controls.target.set(0,0.5,0);
+controls.zoomToCursor=true;
+controls.screenSpacePanning=true;
+controls.minDistance=0.05;
+controls.maxDistance=800;
+controls.zoomSpeed=1.2;
+controls.panSpeed=1.3;
+controls.mouseButtons.MIDDLE=THREE.MOUSE.PAN;
 controls.update();
 
 const amb=new THREE.AmbientLight(0xffffff,0.3);
@@ -112,20 +119,22 @@ sun.shadow.bias=-0.0004;
 sun.shadow.normalBias=0.02;
 scene.add(sun,sun.target);
 const L={az:45,el:55};
+let fx=0,fz=0;
 function placeSun(){
   const a=THREE.MathUtils.degToRad(L.az),e=THREE.MathUtils.degToRad(L.el),d=20;
-  sun.position.set(Math.sin(a)*Math.cos(e)*d,Math.sin(e)*d,Math.cos(a)*Math.cos(e)*d);
+  sun.position.set(fx+Math.sin(a)*Math.cos(e)*d,Math.sin(e)*d,fz+Math.cos(a)*Math.cos(e)*d);
+  sun.target.position.set(fx,0,fz);
 }
 
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:0.4}));
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(600,600).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:0.4}));
 floor.position.y=-0.002;
 floor.receiveShadow=true;
 scene.add(floor);
 
 const grid=new THREE.Group();
 let gridMesh=null;
-const axisX=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-30,0.001,0),new THREE.Vector3(30,0.001,0)]),new THREE.LineBasicMaterial({color:0xe0675a}));
-const axisZ=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0.001,-30),new THREE.Vector3(0,0.001,30)]),new THREE.LineBasicMaterial({color:0x5aa0e0}));
+const axisX=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1000,0.001,0),new THREE.Vector3(1000,0.001,0)]),new THREE.LineBasicMaterial({color:0xe0675a}));
+const axisZ=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0.001,-1000),new THREE.Vector3(0,0.001,1000)]),new THREE.LineBasicMaterial({color:0x5aa0e0}));
 grid.add(axisX,axisZ);
 scene.add(grid);
 
@@ -147,7 +156,9 @@ let theme='dark',bgHex=null,envOn=true;
 
 function rebuildGrid(light){
   if(gridMesh){grid.remove(gridMesh);gridMesh.geometry.dispose();gridMesh.material.dispose();}
-  gridMesh=new THREE.GridHelper(60,60,light?0x86b09a:0x4f7a65,light?0xb7d3c3:0x2d473a);
+  const gc=light?0xb7d3c3:0x2d473a;
+  gridMesh=new THREE.GridHelper(160,160,gc,gc);
+  gridMesh.position.set(fx,0,fz);
   grid.add(gridMesh);
 }
 function applyBg(){
@@ -1536,6 +1547,34 @@ function frame(){
   controls.update();
 }
 
+function panView(right,fwd,up){
+  const d=cam.position.distanceTo(controls.target);
+  const k=Math.max(0.2,d*0.08);
+  const f=new THREE.Vector3();
+  cam.getWorldDirection(f);
+  f.y=0;
+  if(f.lengthSq()<1e-6)f.set(0,0,-1);
+  f.normalize();
+  const r=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0));
+  const v=new THREE.Vector3().addScaledVector(r,right*k).addScaledVector(f,fwd*k);
+  v.y+=up*k;
+  cam.position.add(v);
+  controls.target.add(v);
+  controls.update();
+}
+canvas.addEventListener('dblclick',e=>{
+  if(camView||tc.axis)return;
+  const r=canvas.getBoundingClientRect();
+  ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc,cam);
+  const hit=ray.intersectObjects(objects.filter(o=>o.visible),true)[0];
+  let p=hit?hit.point.clone():ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());
+  if(!p||p.length()>2000)return;
+  const delta=p.clone().sub(controls.target);
+  cam.position.add(delta);
+  controls.target.copy(p);
+  controls.update();
+});
 function nudge(dx,dy,dz){
   if(!sel)return;
   [sel,...multi].forEach(o=>{o.position.x+=dx;o.position.y+=dy;o.position.z+=dz;});
@@ -2408,6 +2447,12 @@ addEventListener('keydown',e=>{
   else if(k==='7')setView('top');
   else if(k==='0')setView('iso');
   else if(k==='5')ACT.camtoggle();
+  else if(!sel&&k==='arrowleft'){e.preventDefault();panView(-(e.shiftKey?3:1),0,0);}
+  else if(!sel&&k==='arrowright'){e.preventDefault();panView(e.shiftKey?3:1,0,0);}
+  else if(!sel&&k==='arrowup'){e.preventDefault();panView(0,e.shiftKey?3:1,0);}
+  else if(!sel&&k==='arrowdown'){e.preventDefault();panView(0,-(e.shiftKey?3:1),0);}
+  else if(!sel&&k==='pageup'){e.preventDefault();panView(0,0,1);}
+  else if(!sel&&k==='pagedown'){e.preventDefault();panView(0,0,-1);}
   else if(sel&&k==='arrowleft'){e.preventDefault();nudge(-st,0,0);}
   else if(sel&&k==='arrowright'){e.preventDefault();nudge(st,0,0);}
   else if(sel&&k==='arrowup'){e.preventDefault();nudge(0,0,-st);}
@@ -2419,6 +2464,14 @@ addEventListener('keydown',e=>{
 renderer.setAnimationLoop(now=>{
   stepPlay(now);
   controls.update();
+  const tx=Math.round(controls.target.x),tz=Math.round(controls.target.z);
+  if(tx!==fx||tz!==fz){
+    fx=tx;fz=tz;
+    if(gridMesh)gridMesh.position.set(fx,0,fz);
+    floor.position.x=fx;
+    floor.position.z=fz;
+    placeSun();
+  }
   if(box){box.visible=!!sel&&sel.visible&&!recorder&&!camView;box.update();}
   mboxes.forEach(b=>{b.visible=!recorder&&!camView;b.update();});
   if(camView&&(!camObj||!objects.includes(camObj)))setCamView(false);
