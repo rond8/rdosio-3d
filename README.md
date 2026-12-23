@@ -22,6 +22,7 @@ Live at https://3d.rdosio.shop
 - Stick objects together: Shift+drag a box, Ctrl+A, Shift+click or Pick more to choose several, Join (Ctrl+G) makes them one object that moves, turns and animates as one; Separate (Ctrl+Shift+G) splits it again
 - 3D animation: press Animate for a timeline. Add keys for position, rotation, scale, color and opacity (or let Auto-key do it), scrub, play, loop, drag keys to retime, choose Smooth, Linear, Step or Curve (smoothest through many keys) motion
 - Animation effects: one click adds Spin, Bounce, Float, Swing, Orbit, Flip, Drop and bounce, Fade in or out, Rise up, Pop in, Shrink away, Blink, Pulse, Heartbeat, Jelly wobble, Shake or Rainbow colors to the selected object, plus Camera orbit and Camera move in for cameras
+- Clear and reset: Clear animation (selected or all), Reset look, Reset world, Reset view, plus New scene
 - Lock objects with the padlock in the list so they cannot be moved or picked by accident
 - World: gradient sky, fog and a solid ground plane
 - Record the animation as a WebM video, or export an animated GLB (moves, spins and scales) for other 3D tools

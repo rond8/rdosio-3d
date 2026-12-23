@@ -46,6 +46,7 @@
 <button data-act="del">Delete<kbd>X</kbd></button>
 <button data-act="floor">Drop to floor</button>
 <button data-act="resetxf">Reset position, rotation, scale</button>
+<button data-act="clearallkeys">Clear all animation</button>
 <button data-act="lock">Lock or unlock selected</button>
 <button data-act="deselect">Deselect<kbd>Esc</kbd></button>
 </div></div>
@@ -58,6 +59,7 @@
 <hr>
 <button data-act="camtoggle">Perspective / Orthographic<kbd>5</kbd></button>
 <button data-act="frame">Focus selected<kbd>F</kbd></button>
+<button data-act="resetview">Reset view</button>
 <button data-act="grid">Show or hide grid</button>
 <button data-act="anim">Animation timeline<kbd>N</kbd></button>
 <button data-act="theme">Light / dark theme</button>
@@ -135,6 +137,7 @@
 </div>
 <div class="tl-grp">
 <button class="btn cta" id="tl-key" data-ic="key" title="Save the pose of the selected object at this time (K)"><span>Add key</span></button>
+<button class="btn" id="tl-clear" data-act="clearallkeys" title="Remove the animation from every object">Clear all</button>
 <button class="ib" id="tl-delkey" data-ic="trash" title="Delete the key at this time" aria-label="Delete key"></button>
 <label class="chk2" title="Automatically save a key when you move, rotate, scale or recolor"><input id="tl-auto" type="checkbox" checked><span>Auto-key</span></label>
 </div>
@@ -235,6 +238,7 @@
 <label class="row"><span>Opacity</span><input id="p-op" type="range" min="0.05" max="1" step="0.01"><output id="o-op"></output></label>
 <label class="row"><span>Glow</span><input id="p-glow" type="range" min="0" max="3" step="0.05"><output id="o-glow"></output></label>
 <label class="row chk"><span>Wireframe</span><input id="p-wire" type="checkbox"></label>
+<div class="btns"><button class="btn" data-act="resetlook">Reset look</button></div>
 </div>
 <div class="grp fold" id="texBox">
 <h3>Texture</h3>
@@ -254,7 +258,7 @@
 <div class="grp fold" id="preBox">
 <h3>Animation effects</h3>
 <div class="row"><select id="pre-sel"><optgroup label="Motion"><option value="spin">Spin around</option><option value="bounce">Bounce</option><option value="float">Float up and down</option><option value="swing">Swing side to side</option><option value="orbit">Orbit around the center</option><option value="slide">Slide there and back</option><option value="flip">Flip over</option><option value="drop">Drop and bounce</option></optgroup><optgroup label="Show and hide"><option value="fadein">Fade in</option><option value="fadeout">Fade out</option><option value="rise">Rise up and appear</option><option value="grow">Pop in</option><option value="vanish">Shrink away</option><option value="blink">Blink</option></optgroup><optgroup label="Life"><option value="pulse">Pulse (grow and shrink)</option><option value="heartbeat">Heartbeat</option><option value="jelly">Jelly wobble</option><option value="shake">Shake</option><option value="rainbow">Rainbow colors</option></optgroup><optgroup label="Camera (select a camera)"><option value="camorbit">Camera orbit</option><option value="camdolly">Camera move in</option></optgroup></select></div>
-<div class="btns"><button class="btn cta wide" data-act="preset" data-ic="film"><span>Apply effect</span></button></div>
+<div class="btns"><button class="btn cta wide" data-act="preset" data-ic="film"><span>Apply effect</span></button><button class="btn" data-act="clearkeys">Clear animation</button></div>
 <p class="small">Fills the timeline with keys for the selected object. You can edit them afterwards.</p>
 </div>
 <div class="grp fold" id="toolBox">
@@ -307,6 +311,7 @@
 <label class="row"><span>Fog thickness</span><input id="w-fogd" type="range" min="0.005" max="0.12" step="0.005" value="0.03"><output id="o-fogd">0.03</output></label>
 <label class="row chk"><span>Solid ground</span><input id="w-ground" type="checkbox"></label>
 <label class="row"><span>Ground color</span><input id="w-groundc" type="color" value="#6fa76a"></label>
+<div class="btns"><button class="btn" data-act="resetworld">Reset world</button></div>
 </div>
 <div class="grp">
 <h3>Render picture</h3>

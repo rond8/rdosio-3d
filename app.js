@@ -1124,6 +1124,43 @@ function clearImage(){
   commit();
 }
 
+function clearKeys(all){
+  const list=all?objects:[sel,...multi].filter(Boolean);
+  const n=list.filter(o=>o.userData.keys&&o.userData.keys.length).length;
+  if(!n){toast(all?'There is no animation to clear':'This object has no animation');return;}
+  list.forEach(o=>{delete o.userData.keys;});
+  renderTracks();
+  commit(true);
+  toast('Animation cleared on '+n+(n===1?' object':' objects'));
+}
+function resetLook(){
+  if(!sel||!sel.userData.prim)return;
+  mats(sel).forEach(m=>{
+    applyPreset(m,{c:'#cccccc',ro:0.5,me:0});
+    m.wireframe=false;
+    m.map=null;m.bumpMap=null;
+    delete m.userData.img;delete m.userData.tex;
+    m.needsUpdate=true;
+  });
+  refresh();
+  commit();
+  toast('Look reset');
+}
+function resetView(){
+  if(cam===persp)cam.position.set(6,5,8);
+  else cam.position.set(6,5,8);
+  controls.target.set(0,0.5,0);
+  controls.update();
+  toast('View reset');
+}
+function resetWorld(){
+  Object.assign(W,{mode:'solid',top:'#5aa9f0',bot:'#e4f4ea',fog:false,fogc:'#cfe6f5',fogd:0.03,ground:false,groundc:'#6fa76a'});
+  applyWorldUI();
+  setBg(null);
+  applyWorld();
+  toast('World reset');
+}
+
 function cloneOne(o){
   const c=o.clone(true);
   c.traverse(n=>{if(n.isMesh)n.material=Array.isArray(n.material)?n.material.map(m=>m.clone()):n.material.clone();});
@@ -2594,6 +2631,11 @@ const ACT={
   del,
   floor:dropToFloor,
   resetxf:resetXf,
+  clearkeys:()=>clearKeys(false),
+  clearallkeys:()=>clearKeys(true),
+  resetlook:resetLook,
+  resetview:resetView,
+  resetworld:resetWorld,
   deselect:()=>select(null),
   camtoggle:()=>setCamera(cam===ortho?'persp':'ortho'),
   frame,
