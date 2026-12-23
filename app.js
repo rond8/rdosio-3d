@@ -69,6 +69,7 @@ const IC={
   bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
   spot:'<path d="M8 3h8l2 6H6zM6 9l-3 12M18 9l3 12M9 9l-1 12M15 9l1 12"/>',
   image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
+  curve:'<path d="M3 18C8 18 6 6 12 6s4 12 9 12"/><circle cx="3" cy="18" r="1.6"/><circle cx="21" cy="18" r="1.6"/>',
   rounded:'<rect x="4" y="4" width="16" height="16" rx="6"/>',
   diamond:'<path d="M12 2l8 10-8 10-8-10z"/><path d="M4 12h16M12 2v20"/>',
   dodeca:'<path d="M12 3l7 5-2.5 8.5h-9L5 8z"/><path d="M12 3v5l-5 0M12 8l5 0M7.5 16.5L12 13l4.5 3.5"/>',
@@ -420,7 +421,7 @@ function buildUI(){
     mb.textContent=n;
     m.append(mb);
   });
-  m.insertAdjacentHTML('beforeend','<hr><button data-act="addtext">3D text</button><button data-act="addpoint">Lamp (point light)</button><button data-act="addspot">Spotlight</button><button data-act="addcam">Camera</button><button data-act="addvideo">Video screen</button>');
+  m.insertAdjacentHTML('beforeend','<hr><button data-act="addcurve">Bezier curve</button><button data-act="addtext">3D text</button><button data-act="addpoint">Lamp (point light)</button><button data-act="addspot">Spotlight</button><button data-act="addcam">Camera</button><button data-act="addvideo">Video screen</button>');
   const sw=$('#swatches');
   QUICK.forEach(c=>{
     const b=document.createElement('button');
@@ -531,7 +532,7 @@ function subdivide(g){
   if(uv)out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   return out;
 }
-function deformGeo(g,d){
+function deformGeo(g,d,lat){
   g.computeBoundingBox();
   const bb=g.boundingBox,y0=bb.min.y,h=Math.max(1e-4,bb.max.y-bb.min.y),ym=(bb.max.y+bb.min.y)/2;
   const cx=(bb.max.x+bb.min.x)/2,cz=(bb.max.z+bb.min.z)/2;
@@ -556,26 +557,66 @@ function deformGeo(g,d){
     }
     pa.setXYZ(i,x+cx,y,z+cz);
   }
+  if(lat){
+    const bb2=new THREE.Box3().setFromBufferAttribute(sg.attributes.position);
+    sg.userData.latBox=[bb2.min.toArray(),bb2.max.toArray()];
+    const n=lat.n,D=lat.d,sz=bb2.getSize(new THREE.Vector3());
+    const nn=n-1,bu=new Array(n),bv=new Array(n),bw=new Array(n);
+    const C=[];for(let i=0;i<=nn;i++){let c=1;for(let j=0;j<i;j++)c=c*(nn-j)/(j+1);C.push(c);}
+    const bern=(u,out)=>{for(let i=0;i<=nn;i++)out[i]=C[i]*Math.pow(u,i)*Math.pow(1-u,nn-i);};
+    for(let i=0;i<pa.count;i++){
+      const u=sz.x>1e-6?(pa.getX(i)-bb2.min.x)/sz.x:0.5,v=sz.y>1e-6?(pa.getY(i)-bb2.min.y)/sz.y:0.5,w=sz.z>1e-6?(pa.getZ(i)-bb2.min.z)/sz.z:0.5;
+      bern(u,bu);bern(v,bv);bern(w,bw);
+      let dx=0,dy=0,dz=0;
+      for(let a=0;a<n;a++)for(let b=0;b<n;b++){
+        const wab=bu[a]*bv[b];
+        for(let c=0;c<n;c++){
+          const k=((a*n+b)*n+c)*3,ww=wab*bw[c];
+          dx+=ww*D[k];dy+=ww*D[k+1];dz+=ww*D[k+2];
+        }
+      }
+      pa.setXYZ(i,pa.getX(i)+dx,pa.getY(i)+dy,pa.getZ(i)+dz);
+    }
+  }
+  const lb=sg.userData.latBox;
   sg.deleteAttribute('normal');
   sg=mergeVertices(sg,1e-4);
+  if(lb)sg.userData.latBox=lb;
   sg.computeVertexNormals();
   g.dispose();
   return sg;
 }
-function buildGeo(type,a,b,d){
+function buildGeo(type,a,b,d,lat){
   let g=PRIMS[type](a,b);
   d=cleanDf(d);
-  return d?deformGeo(g,d):g;
+  return d||lat?deformGeo(g,d||{},lat):g;
 }
-function shapeSig(o){return JSON.stringify([o.userData.prim,o.userData.pa,o.userData.pb,cleanDf(o.userData.df)||null]);}
-function makePrim(type,a,b,df){
+function newLat(n){
+  return{n,d:new Array(n*n*n*3).fill(0)};
+}
+function latPoints(o){
+  const lat=o.userData.lat,lb=o.geometry.userData.latBox;
+  if(!lat||!lb)return null;
+  const n=lat.n,mn=lb[0],mx=lb[1],out=[];
+  for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++){
+    const k=((a*n+b)*n+c)*3;
+    out.push(new THREE.Vector3(
+      mn[0]+(mx[0]-mn[0])*a/(n-1)+lat.d[k],
+      mn[1]+(mx[1]-mn[1])*b/(n-1)+lat.d[k+1],
+      mn[2]+(mx[2]-mn[2])*c/(n-1)+lat.d[k+2]));
+  }
+  return out;
+}
+function shapeSig(o){return JSON.stringify([o.userData.prim,o.userData.pa,o.userData.pb,cleanDf(o.userData.df)||null,o.userData.lat||null]);}
+function makePrim(type,a,b,df,lat){
   const P=PARAMS[type];
   const pa=a!==undefined?a:P?P[0][4]:undefined,pb=b!==undefined?b:P&&P[1]?P[1][4]:undefined;
   const mat=new THREE.MeshStandardMaterial({color:0xcccccc,roughness:0.5,metalness:0,side:DOUBLE.has(type)?THREE.DoubleSide:THREE.FrontSide,flatShading:FLAT.has(type)});
-  const m=new THREE.Mesh(buildGeo(type,pa,pb,df),mat);
+  const m=new THREE.Mesh(buildGeo(type,pa,pb,df,lat),mat);
   m.userData.pa=pa;
   m.userData.pb=pb;
   m.userData.df=cleanDf(df);
+  m.userData.lat=lat||undefined;
   m.castShadow=true;
   m.receiveShadow=true;
   m.userData.prim=type;
@@ -618,6 +659,7 @@ function snap(){
       k:o.userData.keys?JSON.stringify(o.userData.keys):null,
       pp:o.userData.prim?shapeSig(o):null,
       lk:!!o.userData.locked,
+      cvs:o.userData.kind==='curve'?JSON.stringify(o.userData.cv):null,
       t:o.userData.kind==='text'?JSON.stringify([o.userData.text,o.userData.size,o.userData.depth]):null,
       g:o.userData.kind==='group'?o.children.map(c=>({c,p:c.position.toArray(),r:[c.rotation.x,c.rotation.y,c.rotation.z],s:c.scale.toArray()})):null
     }))
@@ -638,16 +680,17 @@ function restore(st){
     o.userData.keys=e.k?JSON.parse(e.k):undefined;
     o.userData.locked=e.lk||undefined;
     if(e.pp&&shapeSig(o)!==e.pp){
-      const [ty,pa,pb,df]=JSON.parse(e.pp);
+      const [ty,pa,pb,df,lat]=JSON.parse(e.pp);
       if(ty!==o.userData.prim){
         o.userData.prim=ty;
         o.material.side=DOUBLE.has(ty)?THREE.DoubleSide:THREE.FrontSide;
         o.material.flatShading=FLAT.has(ty);
         o.material.needsUpdate=true;
       }
-      o.userData.pa=pa;o.userData.pb=pb;o.userData.df=df||undefined;
+      o.userData.pa=pa;o.userData.pb=pb;o.userData.df=df||undefined;o.userData.lat=lat||undefined;
       rebuildShape(o);
     }
+    if(e.cvs&&JSON.stringify(o.userData.cv)!==e.cvs){o.userData.cv=JSON.parse(e.cvs);applyCurve(o);}
     if(e.t){const [tx,sz,dp]=JSON.parse(e.t);if(o.userData.text!==tx||o.userData.size!==sz||o.userData.depth!==dp){o.userData.text=tx;o.userData.size=sz;o.userData.depth=dp;applyText(o);}}
     world.add(o);
     if(e.g)e.g.forEach(x=>{o.add(x.c);x.c.position.fromArray(x.p);x.c.rotation.set(x.r[0],x.r[1],x.r[2]);x.c.scale.fromArray(x.s);});
@@ -956,6 +999,208 @@ async function addText(){
     setTimeout(()=>{const i=$('#x-text');i.focus();i.select();},50);
   }catch(e){toast('Could not load the text font. Check your internet connection.');}
 }
+
+function curvePath(cv){
+  const P=cv.p.map(a=>new THREE.Vector3(...a)),n=P.length,path=new THREE.CurvePath();
+  const k=(1-(cv.sharp||0))/6,segs=cv.closed?n:n-1;
+  for(let i=0;i<segs;i++){
+    const p0=P[(i-1+n)%n],p1=P[i],p2=P[(i+1)%n],p3=P[(i+2)%n];
+    const h0=cv.closed||i>0?p2.clone().sub(p0).multiplyScalar(k):p2.clone().sub(p1).multiplyScalar(k);
+    const h1=cv.closed||i<segs-1?p3.clone().sub(p1).multiplyScalar(k):p2.clone().sub(p1).multiplyScalar(k);
+    path.add(new THREE.CubicBezierCurve3(p1,p1.clone().add(h0),p2.clone().sub(h1),p2));
+  }
+  return path;
+}
+function curveGeo(cv){
+  const path=curvePath(cv),seg=Math.max(8,cv.p.length*14),sides=10,th=cv.th||0.07;
+  const g=new THREE.TubeGeometry(path,seg,th,sides,!!cv.closed);
+  const pt=cv.pointed||0;
+  if(pt>0&&!cv.closed){
+    const pos=g.attributes.position,c=new THREE.Vector3(),v=new THREE.Vector3();
+    for(let i=0;i<=seg;i++){
+      const t=i/seg,f=1-pt*(1-Math.pow(Math.sin(Math.PI*t),0.6));
+      path.getPointAt(t,c);
+      for(let j=0;j<=sides;j++){
+        const idx=i*(sides+1)+j;
+        v.fromBufferAttribute(pos,idx).sub(c).multiplyScalar(f).add(c);
+        pos.setXYZ(idx,v.x,v.y,v.z);
+      }
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+function applyCurve(o){
+  o.geometry.dispose();
+  o.geometry=curveGeo(o.userData.cv);
+}
+function makeCurve(cv){
+  const m=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:0x34d399,roughness:0.45,metalness:0}));
+  m.castShadow=true;
+  m.receiveShadow=true;
+  m.userData.kind='curve';
+  m.userData.cv=cv||{p:[[-1.2,0,0],[-0.4,0.9,0],[0.4,-0.1,0],[1.2,0.8,0]],closed:false,th:0.07,sharp:0,pointed:0};
+  m.name=uniq('Curve');
+  applyCurve(m);
+  return m;
+}
+function addCurve(){
+  const m=makeCurve();
+  placeFree(m,0.3);
+  addObject(m);
+  select(m);
+  commit();
+  toast('Drag the green dots to shape the curve. Add or remove points in the panel.');
+}
+function curveSet(fn){
+  if(!sel||sel.userData.kind!=='curve')return;
+  const cv=JSON.parse(JSON.stringify(sel.userData.cv));
+  fn(cv);
+  sel.userData.cv=cv;
+  applyCurve(sel);
+}
+function curveAddPoint(){
+  curveSet(cv=>{
+    const n=cv.p.length,a=cv.p[n-1],b=cv.p[n-2]||[a[0]-1,a[1],a[2]];
+    cv.p.push([a[0]+(a[0]-b[0]),a[1]+(a[1]-b[1])*0.5,a[2]+(a[2]-b[2])]);
+    hActive=cv.p.length-1;
+  });
+  refresh();
+  commit();
+}
+function curveRemovePoint(){
+  if(!sel||sel.userData.kind!=='curve')return;
+  if(sel.userData.cv.p.length<=2){toast('A curve needs at least 2 points');return;}
+  curveSet(cv=>{
+    const i=Math.min(hActive<0?cv.p.length-1:hActive,cv.p.length-1);
+    cv.p.splice(i,1);
+    hActive=-1;
+  });
+  refresh();
+  commit();
+}
+
+const HND={group:new THREE.Group(),meshes:[],lines:null,key:'',pts:[]};
+let hActive=-1,latShow=true;
+scene.add(HND.group);
+const hGeo=new THREE.SphereGeometry(1,14,10);
+function handleSpec(){
+  if(!sel||camView||sel.userData.locked)return null;
+  if(sel.userData.kind==='curve'&&$('#cv-edit').checked)return{kind:'curve',pts:sel.userData.cv.p.map(a=>new THREE.Vector3(...a)),poly:sel.userData.cv.closed?'loop':'line'};
+  if(sel.userData.prim&&sel.userData.lat&&latShow){
+    const pts=latPoints(sel);
+    if(pts)return{kind:'lat',pts,n:sel.userData.lat.n};
+  }
+  return null;
+}
+function clearHandles(){
+  HND.meshes.forEach(m=>{HND.group.remove(m);m.material.dispose();});
+  HND.meshes=[];
+  if(HND.lines){HND.group.remove(HND.lines);HND.lines.geometry.dispose();HND.lines.material.dispose();HND.lines=null;}
+  HND.key='';HND.pts=[];
+}
+function updateHandles(){
+  const sp=handleSpec();
+  if(!sp){if(HND.key)clearHandles();return;}
+  const key=sp.kind+sp.pts.length+'|'+sel.uuid;
+  if(key!==HND.key){
+    clearHandles();
+    HND.key=key;
+    sp.pts.forEach(()=>{
+      const m=new THREE.Mesh(hGeo,new THREE.MeshBasicMaterial({color:sp.kind==='lat'?0xfbbf24:0x34d399,depthTest:false,transparent:true}));
+      m.renderOrder=999;
+      HND.group.add(m);
+      HND.meshes.push(m);
+    });
+    const lm=new THREE.LineBasicMaterial({color:sp.kind==='lat'?0xfbbf24:0x86efac,depthTest:false,transparent:true,opacity:0.7});
+    HND.lines=new THREE.LineSegments(new THREE.BufferGeometry(),lm);
+    HND.lines.renderOrder=998;
+    HND.lines.frustumCulled=false;
+    HND.group.add(HND.lines);
+  }
+  sel.updateWorldMatrix(true,false);
+  HND.pts=sp.pts;
+  const w=sp.pts.map(v=>v.clone().applyMatrix4(sel.matrixWorld));
+  const orth=cam.isOrthographicCamera;
+  w.forEach((v,i)=>{
+    const sz=orth?(cam.top-cam.bottom)/cam.zoom*0.009:cam.position.distanceTo(v)*0.009;
+    HND.meshes[i].position.copy(v);
+    HND.meshes[i].scale.setScalar(sz*(i===hActive&&sp.kind==="curve"?1.6:1));
+    HND.meshes[i].material.color.setHex(sp.kind==='lat'?0xfbbf24:i===hActive?0xffffff:0x34d399);
+  });
+  const seg=[];
+  if(sp.kind==='lat'){
+    const n=sp.n,at=(a,b,c)=>w[(a*n+b)*n+c];
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++){
+      if(a<n-1)seg.push(at(a,b,c),at(a+1,b,c));
+      if(b<n-1)seg.push(at(a,b,c),at(a,b+1,c));
+      if(c<n-1)seg.push(at(a,b,c),at(a,b,c+1));
+    }
+  }else{
+    for(let i=0;i<w.length-1;i++)seg.push(w[i],w[i+1]);
+    if(sp.poly==='loop'&&w.length>2)seg.push(w[w.length-1],w[0]);
+  }
+  HND.lines.geometry.setFromPoints(seg);
+}
+const hd={on:false,i:-1,moved:false,plane:new THREE.Plane(),off:new THREE.Vector3()};
+canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!HND.key||!HND.pts.length)return;
+  const r=canvas.getBoundingClientRect();
+  let best=-1,bd=26;
+  HND.meshes.forEach((m,i)=>{
+    const v=m.position.clone().project(cam);
+    if(v.z>1)return;
+    const d=Math.hypot(r.left+(v.x+1)/2*r.width-e.clientX,r.top+(1-v.y)/2*r.height-e.clientY);
+    if(d<bd){bd=d;best=i;}
+  });
+  if(best<0)return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  hd.on=true;hd.i=best;hd.moved=false;
+  hActive=best;
+  controls.enabled=false;
+  const dir=new THREE.Vector3();
+  cam.getWorldDirection(dir);
+  hd.plane.setFromNormalAndCoplanarPoint(dir,HND.meshes[best].position);
+  const ndc2=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  const rc=new THREE.Raycaster();rc.setFromCamera(ndc2,cam);
+  const hit=new THREE.Vector3();
+  hd.off.set(0,0,0);
+  if(rc.ray.intersectPlane(hd.plane,hit))hd.off.copy(HND.meshes[best].position).sub(hit);
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+},true);
+addEventListener('pointermove',e=>{
+  if(!hd.on)return;
+  const r=canvas.getBoundingClientRect();
+  const ndc2=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  const rc=new THREE.Raycaster();rc.setFromCamera(ndc2,cam);
+  const hit=new THREE.Vector3();
+  if(!rc.ray.intersectPlane(hd.plane,hit))return;
+  hit.add(hd.off);
+  sel.updateWorldMatrix(true,false);
+  const l=sel.worldToLocal(hit.clone());
+  hd.moved=true;
+  if(sel.userData.kind==='curve'){
+    const cv=sel.userData.cv;
+    cv.p[hd.i]=[l.x,l.y,l.z];
+    applyCurve(sel);
+  }else if(sel.userData.lat){
+    const lat=sel.userData.lat,lb=sel.geometry.userData.latBox,n=lat.n;
+    const a=Math.floor(hd.i/(n*n)),b=Math.floor(hd.i/n)%n,c=hd.i%n,k=hd.i*3;
+    lat.d[k]=l.x-(lb[0][0]+(lb[1][0]-lb[0][0])*a/(n-1));
+    lat.d[k+1]=l.y-(lb[0][1]+(lb[1][1]-lb[0][1])*b/(n-1));
+    lat.d[k+2]=l.z-(lb[0][2]+(lb[1][2]-lb[0][2])*c/(n-1));
+    rebuildShape(sel);
+  }
+});
+function endHandle(){
+  if(!hd.on)return;
+  hd.on=false;
+  controls.enabled=!camView;
+  if(hd.moved){refresh();commit();}
+}
+addEventListener('pointerup',endHandle);
+addEventListener('pointercancel',endHandle);
 
 function updLight(o){
   const u=o.userData,c=LIT.get(o);
@@ -1332,7 +1577,7 @@ function distributePicked(){
 
 function rebuildShape(o){
   o.geometry.dispose();
-  o.geometry=buildGeo(o.userData.prim,o.userData.pa,o.userData.pb,o.userData.df);
+  o.geometry=buildGeo(o.userData.prim,o.userData.pa,o.userData.pb,o.userData.df,o.userData.lat);
 }
 function swapShape(o,type){
   if(!o||!o.userData.prim||!PRIMS[type]||o.userData.prim===type)return;
@@ -1556,7 +1801,7 @@ function renderOutliner(){
   objects.forEach(o=>{
     const li=document.createElement('li');
     li.className=o===sel?'on':multi.has(o)?'also':'';
-    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():o.userData.kind==='group'?'group':o.userData.kind==='camera'?'camera':o.userData.kind==='video'?'film':o.userData.kind==='text'?'text':o.userData.kind==='light'?'bulb':'model'));
+    li.insertAdjacentHTML('afterbegin',svg(o.userData.prim?o.userData.prim.toLowerCase():o.userData.kind==='group'?'group':o.userData.kind==='camera'?'camera':o.userData.kind==='video'?'film':o.userData.kind==='text'?'text':o.userData.kind==='curve'?'curve':o.userData.kind==='light'?'bulb':'model'));
     const nm=document.createElement('span');
     nm.textContent=o.name;
     const ey=document.createElement('button');
@@ -1656,6 +1901,22 @@ function refresh(){
       setVal(inp,v);
       $('#sp-'+k+'v').textContent=rnd(v,2);
     });
+  }
+  $('#curveBox').hidden=kind!=='curve';
+  $('#latBox').hidden=!isP;
+  if(kind==='curve'){
+    const cv=sel.userData.cv;
+    setVal($('#cv-th'),cv.th);$('#o-cvth').textContent=rnd(cv.th,3);
+    setVal($('#cv-sharp'),cv.sharp||0);$('#o-cvsharp').textContent=rnd(cv.sharp||0,2);
+    setVal($('#cv-pt'),cv.pointed||0);$('#o-cvpt').textContent=rnd(cv.pointed||0,2);
+    $('#cv-closed').checked=!!cv.closed;
+    $('#o-cvn').textContent=cv.p.length+' points';
+  }
+  if(isP){
+    const lat=sel.userData.lat;
+    $('#lat-on').checked=!!lat;
+    $('#lat-body').hidden=!lat;
+    if(lat)setVal($('#lat-n'),lat.n);
   }
   $('#textBox').hidden=kind!=='text';
   $('#litBox').hidden=kind!=='light';
@@ -2158,12 +2419,16 @@ async function serialize(){
       list.push({...base,kind:'light',type:u.type,color:u.color,intensity:u.intensity,angle:u.angle,penumbra:u.penumbra,shadow:u.shadow});
       continue;
     }
+    if(o.userData.kind==='curve'){
+      list.push({...base,kind:'curve',cv:o.userData.cv,material:matData(o.material)});
+      continue;
+    }
     if(o.userData.kind==='text'){
       list.push({...base,kind:'text',text:o.userData.text,size:o.userData.size,depth:o.userData.depth,material:matData(o.material)});
       continue;
     }
     if(o.userData.prim){
-      list.push({...base,prim:o.userData.prim,pa:o.userData.pa,pb:o.userData.pb,df:o.userData.df,material:matData(o.material)});
+      list.push({...base,prim:o.userData.prim,pa:o.userData.pa,pb:o.userData.pb,df:o.userData.df,lat:o.userData.lat,material:matData(o.material)});
     }else list.push({...base,kind:o.userData.kind,glb:toB64(await exportOne(o))});
   }
   return{
@@ -2187,11 +2452,14 @@ async function loadScene(d){
       try{o=await makeVideoObj(new Blob([fromB64(e.video.b64)],{type:e.video.type||'video/webm'}),e.video);}catch(err){continue;}
     }else if(e.kind==='light'){
       o=makeLight(e.type,e);
+    }else if(e.kind==='curve'&&e.cv&&Array.isArray(e.cv.p)&&e.cv.p.length>=2){
+      o=makeCurve(e.cv);
+      applyMat(o.material,e.material||{});
     }else if(e.kind==='text'){
       try{o=await makeText(e.text||'Text',e.size,e.depth);}catch(err){continue;}
       applyMat(o.material,e.material||{});
     }else if(e.prim&&PRIMS[e.prim]){
-      o=makePrim(e.prim,e.pa,e.pb,e.df);
+      o=makePrim(e.prim,e.pa,e.pb,e.df,e.lat);
       applyMat(o.material,e.material||{});
     }else if(e.glb){
       const g=await new Promise((res,rej)=>gltfLoader.parse(fromB64(e.glb),'',res,rej));
@@ -2737,6 +3005,10 @@ const ACT={
   del,
   floor:dropToFloor,
   resetxf:resetXf,
+  addcurve:addCurve,
+  cvadd:curveAddPoint,
+  cvdel:curveRemovePoint,
+  latreset:()=>{if(sel&&sel.userData.lat){sel.userData.lat=newLat(sel.userData.lat.n);rebuildShape(sel);refresh();commit();toast('Cage reset');}},
   resetdeform:resetDeform,
   clearkeys:()=>clearKeys(false),
   clearallkeys:()=>clearKeys(true),
@@ -2879,6 +3151,7 @@ addEventListener('keydown',e=>{
 
 renderer.setAnimationLoop(now=>{
   stepPlay(now);
+  updateHandles();
   controls.update();
   const tx=Math.round(controls.target.x),tz=Math.round(controls.target.z);
   if(tx!==fx||tz!==fz){
@@ -2906,6 +3179,33 @@ setSnap(false);
 setSpace(false);
 histUI();
 
+function curveInput(id,fn){
+  const el=$(id);
+  el.addEventListener('input',e=>{curveSet(cv=>fn(cv,e.target));refresh();});
+  el.addEventListener('change',commit);
+}
+curveInput('#cv-th',(cv,t)=>{cv.th=+t.value;});
+curveInput('#cv-sharp',(cv,t)=>{cv.sharp=+t.value;});
+curveInput('#cv-pt',(cv,t)=>{cv.pointed=+t.value;});
+$('#cv-closed').addEventListener('change',e=>{curveSet(cv=>{cv.closed=e.target.checked;});refresh();commit();});
+$('#cv-edit').addEventListener('change',()=>{hActive=-1;});
+$('#lat-on').addEventListener('change',e=>{
+  if(!sel||!sel.userData.prim)return;
+  sel.userData.lat=e.target.checked?newLat(+$('#lat-n').value||3):undefined;
+  latShow=true;$('#lat-show').checked=true;
+  rebuildShape(sel);
+  refresh();
+  commit();
+  if(e.target.checked)toast('Drag the yellow dots to bend the shape.');
+});
+$('#lat-n').addEventListener('change',e=>{
+  if(!sel||!sel.userData.lat)return;
+  sel.userData.lat=newLat(+e.target.value);
+  rebuildShape(sel);
+  refresh();
+  commit();
+});
+$('#lat-show').addEventListener('change',e=>{latShow=e.target.checked;});
 $('#sh-type').addEventListener('change',e=>{
   if(!sel||!sel.userData.prim)return;
   swapShape(sel,e.target.value);

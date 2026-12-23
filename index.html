@@ -81,6 +81,7 @@
 <div id="shapegrid"></div>
 <h2>More</h2>
 <div id="extragrid">
+<button class="shape" data-act="addcurve" data-ic="curve" title="Bezier curve"><span>Curve</span></button>
 <button class="shape" data-act="addtext" data-ic="text" title="3D text"><span>Text</span></button>
 <button class="shape" data-act="addpoint" data-ic="bulb" title="Point light (a lamp)"><span>Lamp</span></button>
 <button class="shape" data-act="addspot" data-ic="spot" title="Spotlight"><span>Spotlight</span></button>
@@ -210,6 +211,27 @@
 <label class="row"><span>Wave</span><input id="df-wv" type="range" min="0" max="0.3" step="0.01" value="0"><output id="df-wvv"></output></label>
 <label class="row"><span>Puff to ball</span><input id="df-inf" type="range" min="0" max="1" step="0.05" value="0"><output id="df-infv"></output></label>
 <div class="btns"><button class="btn" data-act="resetdeform">Straighten</button></div>
+</div>
+<div class="grp" id="curveBox" hidden>
+<h3>Bezier curve</h3>
+<p class="small"><span id="o-cvn"></span>. Drag the green dots in the scene to shape it.</p>
+<label class="row chk"><span>Show points</span><input id="cv-edit" type="checkbox" checked></label>
+<label class="row"><span>Thickness</span><input id="cv-th" type="range" min="0.01" max="0.5" step="0.005"><output id="o-cvth"></output></label>
+<label class="row"><span>Corners</span><input id="cv-sharp" type="range" min="0" max="1" step="0.05"><output id="o-cvsharp"></output></label>
+<label class="row"><span>Pointed ends</span><input id="cv-pt" type="range" min="0" max="1" step="0.05"><output id="o-cvpt"></output></label>
+<label class="row chk"><span>Closed loop</span><input id="cv-closed" type="checkbox"></label>
+<div class="btns"><button class="btn" data-act="cvadd">Add point</button><button class="btn" data-act="cvdel">Remove point</button></div>
+<p class="small">Remove point deletes the white (last touched) point.</p>
+</div>
+<div class="grp fold" id="latBox" hidden>
+<h3>Lattice cage</h3>
+<label class="row chk"><span>Use a cage</span><input id="lat-on" type="checkbox"></label>
+<div id="lat-body" hidden>
+<label class="row"><span>Cage points</span><select id="lat-n"><option value="2">2 x 2 x 2</option><option value="3" selected>3 x 3 x 3</option><option value="4">4 x 4 x 4</option></select></label>
+<label class="row chk"><span>Show cage</span><input id="lat-show" type="checkbox" checked></label>
+<div class="btns"><button class="btn" data-act="latreset">Reset cage</button></div>
+<p class="small">Drag the yellow dots to bend and stretch the shape like clay. Changing the cage size starts it over.</p>
+</div>
 </div>
 <div class="grp" id="litBox" hidden>
 <h3>Light</h3>
