@@ -1220,7 +1220,7 @@ function toggleLock(o){
 }
 
 const PRESETS_ANIM={
-  spin:'Spin around',bounce:'Bounce',float:'Float up and down',pulse:'Pulse (grow and shrink)',swing:'Swing side to side',orbit:'Orbit around the center',shake:'Shake',grow:'Pop in',slide:'Slide there and back'
+  spin:'Spin around',bounce:'Bounce',float:'Float up and down',pulse:'Pulse (grow and shrink)',swing:'Swing side to side',orbit:'Orbit around the center',shake:'Shake',grow:'Pop in',slide:'Slide there and back',fadein:'Fade in',fadeout:'Fade out',blink:'Blink',rainbow:'Rainbow colors',heartbeat:'Heartbeat',jelly:'Jelly wobble',drop:'Drop and bounce',flip:'Flip over',vanish:'Shrink away',rise:'Rise up and appear',camorbit:'Camera orbit',camdolly:'Camera move in'
 };
 function applyAnimPreset(){
   const name=$('#pre-sel').value;
@@ -1249,12 +1249,51 @@ function applyAnimPreset(){
       [[0,0.01],[0.3,1.18],[0.55,0.95],[0.75,1],[D,1]].forEach(([t,f])=>add(t,k=>{k.s=base.s.map(v=>v*f);}));
     }
     else if(name==='slide'){[[0,0],[D/2,3],[D,0]].forEach(([t,d])=>add(t,k=>{k.p[0]=base.p[0]+d;}));}
+    else if(name==='fadein'||name==='fadeout'){
+      const f=name==='fadein',has=base.o!==undefined;
+      [[0,f?0:1],[Math.min(1.5,D),f?1:0]].concat(Math.min(1.5,D)<D?[[D,f?1:0]]:[]).forEach(([t,v])=>add(t,k=>{if(has)k.o=v;else k.s=base.s.map(x=>x*Math.max(0.001,v));}));
+    }
+    else if(name==='blink'){
+      const has=base.o!==undefined,n=Math.max(2,Math.round(D*3))*2;
+      for(let i=0;i<=n;i++)add(D*i/n,k=>{const v=i%2?0.05:1;if(has)k.o=v;else k.s=base.s.map(x=>x*v);});
+      A.ease='step';
+    }
+    else if(name==='rainbow'){
+      const n=12,c=new THREE.Color();
+      for(let i=0;i<=n;i++)add(D*i/n,k=>{if(base.c===undefined)return;c.setHSL((i%n)/n,0.8,0.55);k.c=c.getHex();});
+    }
+    else if(name==='heartbeat'){
+      const c=cyc(1),n=c*4;
+      for(let i=0;i<=n;i++){const ph=i%4;add(D*i/n,k=>{const f=ph===1?1.25:ph===2?1.0:ph===3?1.15:1;k.s=base.s.map(v=>v*f);});}
+    }
+    else if(name==='jelly'){
+      const n=12;
+      for(let i=0;i<=n;i++)add(D*Math.min(1,i/n)*0.6,k=>{const d=Math.exp(-i/4)*Math.cos(i*1.6)*0.35;k.s=[base.s[0]*(1+d),base.s[1]*(1-d),base.s[2]*(1+d)];});
+    }
+    else if(name==='drop'){
+      const H=4;
+      [[0,H,1],[0.45,0,1],[0.6,0.8,1],[0.72,0,1],[0.8,0.25,1],[0.88,0,1],[D,0,1]].forEach(([t,h])=>add(t,k=>{k.p[1]=base.p[1]+h;}));
+    }
+    else if(name==='flip'){for(let i=0;i<=8;i++)add(D*i/8,k=>{k.r[0]=base.r[0]+TAU*i/8;});}
+    else if(name==='vanish'){
+      [[0,1],[Math.min(1.2,D),0.001]].concat(Math.min(1.2,D)<D?[[D,0.001]]:[]).forEach(([t,f])=>add(t,k=>{k.s=base.s.map(v=>v*f);k.r[1]=base.r[1]+(1-f)*TAU*0.5;}));
+    }
+    else if(name==='rise'){
+      const has=base.o!==undefined;
+      [[0,0],[Math.min(1.5,D),1]].concat(Math.min(1.5,D)<D?[[D,1]]:[]).forEach(([t,v])=>add(t,k=>{k.p[1]=base.p[1]-(1-v)*1.5;if(has)k.o=v;else k.s=base.s.map(x=>x*Math.max(0.001,v));}));
+    }
+    else if(name==='camorbit'||name==='camdolly'){
+      const R=Math.hypot(base.p[0],base.p[2])||6,n=16;
+      if(name==='camorbit'){
+        for(let i=0;i<=n;i++)add(D*i/n,k=>{const a=TAU*i/n,a0=Math.atan2(base.p[0],base.p[2]);k.p[0]=Math.sin(a0+a)*R;k.p[2]=Math.cos(a0+a)*R;k.r[1]=base.r[1]+a;});
+      }else{[[0,1.6],[D,0.6]].forEach(([t,f])=>add(t,k=>{k.p[0]=base.p[0]*f;k.p[1]=base.p[1];k.p[2]=base.p[2]*f;}));}
+    }
     const uniq=[];
     keys.forEach(k=>{if(!uniq.length||k.t-uniq[uniq.length-1].t>1e-6)uniq.push(k);});
     o.userData.keys=uniq;
   });
-  A.ease='curve';
-  $('#tl-ease').value='curve';
+  if(!['blink'].includes(name))A.ease='curve';
+  $('#tl-ease').value=A.ease;
   tm=0;
   applyTime();
   commit(true);
