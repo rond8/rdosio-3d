@@ -8,6 +8,7 @@ Live at https://3d.rdosio.shop
 
 - 23 one-click shapes: Cube, Rounded cube, Sphere, Cylinder, Cone, Torus, Plane, Capsule, Pyramid, Icosphere, Diamond, Dodecahedron, Torus knot, Spring, Stairs, Arrow, Gear, Dome, Pipe, Cross, Star, Heart and Ramp
 - Shape settings: sliders for roundness, smoothness, sides, teeth, coils, steps, wall thickness and more
+- Transform shape: twist, bend, taper, wave and puff-to-ball sliders on any shape, plus "Change into" to turn it into another shape while keeping its color and place
 - Click to select, then Move, Rotate or Scale with on-screen gizmos or typed values
 - Snap to grid, World or Local axes, keep-proportions scaling, Drop to floor, Reset
 - Look presets (Matte, Plastic, Metal, Gold, Chrome, Glass, Glow), color swatches, opacity, glow, wireframe

@@ -201,6 +201,16 @@
 <label class="row"><span id="sp-al">Sides</span><input id="sp-a" type="range"><output id="sp-av"></output></label>
 <label class="row"><span id="sp-bl">Top size</span><input id="sp-b" type="range"><output id="sp-bv"></output></label>
 </div>
+<div class="grp" id="bendBox" hidden>
+<h3>Transform shape</h3>
+<label class="row"><span>Change into</span><select id="sh-type"><option value="Cube">Cube</option><option value="Rounded">Rounded cube</option><option value="Sphere">Sphere</option><option value="Cylinder">Cylinder</option><option value="Cone">Cone</option><option value="Torus">Torus</option><option value="Plane">Plane</option><option value="Capsule">Capsule</option><option value="Pyramid">Pyramid</option><option value="Icosphere">Icosphere</option><option value="Diamond">Diamond</option><option value="Dodeca">Dodecahedron</option><option value="Knot">Torus knot</option><option value="Spring">Spring</option><option value="Stairs">Stairs</option><option value="Arrow">Arrow</option><option value="Gear">Gear</option><option value="Dome">Dome</option><option value="Pipe">Pipe</option><option value="Cross">Cross</option><option value="Star">Star</option><option value="Heart">Heart</option><option value="Ramp">Ramp</option></select></label>
+<label class="row"><span>Twist</span><input id="df-tw" type="range" min="-360" max="360" step="5" value="0"><output id="df-twv"></output></label>
+<label class="row"><span>Bend</span><input id="df-bd" type="range" min="-180" max="180" step="5" value="0"><output id="df-bdv"></output></label>
+<label class="row"><span>Taper</span><input id="df-tp" type="range" min="-1" max="1" step="0.05" value="0"><output id="df-tpv"></output></label>
+<label class="row"><span>Wave</span><input id="df-wv" type="range" min="0" max="0.3" step="0.01" value="0"><output id="df-wvv"></output></label>
+<label class="row"><span>Puff to ball</span><input id="df-inf" type="range" min="0" max="1" step="0.05" value="0"><output id="df-infv"></output></label>
+<div class="btns"><button class="btn" data-act="resetdeform">Straighten</button></div>
+</div>
 <div class="grp" id="litBox" hidden>
 <h3>Light</h3>
 <label class="row"><span>Color</span><input id="l-color" type="color"></label>

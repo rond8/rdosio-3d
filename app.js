@@ -10,7 +10,7 @@ import {STLExporter} from 'three/addons/exporters/STLExporter.js';
 import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const $=s=>document.querySelector(s);
@@ -491,13 +491,91 @@ function applyPreset(m,p){
   syncGlow(m);
 }
 
-function makePrim(type,a,b){
+const DFK=['tw','bd','tp','wv','inf'];
+function cleanDf(d){
+  if(!d)return undefined;
+  const o={};
+  DFK.forEach(k=>{if(+d[k])o[k]=+d[k];});
+  return Object.keys(o).length?o:undefined;
+}
+function subdivide(g){
+  let pos=Array.from(g.index?g.toNonIndexed().attributes.position.array:g.attributes.position.array);
+  let uv=g.attributes.uv?Array.from((g.index?g.toNonIndexed():g).attributes.uv.array):null;
+  for(let pass=0;pass<4;pass++){
+    const tris=pos.length/9;
+    if(tris*4>90000)break;
+    let longest=0;
+    for(let t=0;t<tris;t++){
+      for(let e=0;e<3;e++){
+        const a=t*9+e*3,b=t*9+((e+1)%3)*3;
+        longest=Math.max(longest,Math.hypot(pos[a]-pos[b],pos[a+1]-pos[b+1],pos[a+2]-pos[b+2]));
+      }
+    }
+    if(longest<0.14)break;
+    const np=[],nu=uv?[]:null;
+    const P=(t,i)=>[pos[t*9+i*3],pos[t*9+i*3+1],pos[t*9+i*3+2]];
+    const U=(t,i)=>[uv[t*6+i*2],uv[t*6+i*2+1]];
+    const mid=(a,b)=>a.map((v,i)=>(v+b[i])/2);
+    for(let t=0;t<tris;t++){
+      const a=P(t,0),b=P(t,1),c=P(t,2),ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+      [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]].forEach(q=>q.forEach(v=>np.push(...v)));
+      if(uv){
+        const ua=U(t,0),ub=U(t,1),uc=U(t,2),uab=mid(ua,ub),ubc=mid(ub,uc),uca=mid(uc,ua);
+        [[ua,uab,uca],[uab,ub,ubc],[uca,ubc,uc],[uab,ubc,uca]].forEach(q=>q.forEach(v=>nu.push(...v)));
+      }
+    }
+    pos=np;uv=nu;
+  }
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  if(uv)out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return out;
+}
+function deformGeo(g,d){
+  g.computeBoundingBox();
+  const bb=g.boundingBox,y0=bb.min.y,h=Math.max(1e-4,bb.max.y-bb.min.y),ym=(bb.max.y+bb.min.y)/2;
+  const cx=(bb.max.x+bb.min.x)/2,cz=(bb.max.z+bb.min.z)/2;
+  const rad=Math.max(bb.max.x-bb.min.x,bb.max.y-bb.min.y,bb.max.z-bb.min.z)/2;
+  let sg=subdivide(g);
+  const pa=sg.attributes.position,v=new THREE.Vector3();
+  const tw=(d.tw||0)*Math.PI/180,bd=(d.bd||0)*Math.PI/180,tp=d.tp||0,wv=d.wv||0,inf=d.inf||0;
+  for(let i=0;i<pa.count;i++){
+    let x=pa.getX(i)-cx,y=pa.getY(i),z=pa.getZ(i)-cz;
+    const t=(y-y0)/h;
+    if(tp){const s=Math.max(0.02,1-tp*t);x*=s;z*=s;}
+    if(tw){const a=tw*(y-ym)/h,c=Math.cos(a),sn=Math.sin(a);const nx=x*c-z*sn,nz=x*sn+z*c;x=nx;z=nz;}
+    if(bd){
+      const k=bd/h,R=1/k,a=k*(y-ym),r=R-x;
+      x=R-r*Math.cos(a);y=ym+r*Math.sin(a);
+    }
+    if(wv){x+=wv*Math.sin((y-y0)/h*Math.PI*6);z+=wv*Math.cos((y-y0)/h*Math.PI*6);}
+    if(inf){
+      v.set(x,y-ym,z);
+      const l=v.length()||1;
+      x+=(v.x/l*rad-x)*inf;y+=(ym+v.y/l*rad-y)*inf;z+=(v.z/l*rad-z)*inf;
+    }
+    pa.setXYZ(i,x+cx,y,z+cz);
+  }
+  sg.deleteAttribute('normal');
+  sg=mergeVertices(sg,1e-4);
+  sg.computeVertexNormals();
+  g.dispose();
+  return sg;
+}
+function buildGeo(type,a,b,d){
+  let g=PRIMS[type](a,b);
+  d=cleanDf(d);
+  return d?deformGeo(g,d):g;
+}
+function shapeSig(o){return JSON.stringify([o.userData.prim,o.userData.pa,o.userData.pb,cleanDf(o.userData.df)||null]);}
+function makePrim(type,a,b,df){
   const P=PARAMS[type];
   const pa=a!==undefined?a:P?P[0][4]:undefined,pb=b!==undefined?b:P&&P[1]?P[1][4]:undefined;
   const mat=new THREE.MeshStandardMaterial({color:0xcccccc,roughness:0.5,metalness:0,side:DOUBLE.has(type)?THREE.DoubleSide:THREE.FrontSide,flatShading:FLAT.has(type)});
-  const m=new THREE.Mesh(PRIMS[type](pa,pb),mat);
+  const m=new THREE.Mesh(buildGeo(type,pa,pb,df),mat);
   m.userData.pa=pa;
   m.userData.pb=pb;
+  m.userData.df=cleanDf(df);
   m.castShadow=true;
   m.receiveShadow=true;
   m.userData.prim=type;
@@ -538,7 +616,7 @@ function snap(){
       s:o.scale.toArray(),
       m:mats(o).map(matState),
       k:o.userData.keys?JSON.stringify(o.userData.keys):null,
-      pp:o.userData.prim&&PARAMS[o.userData.prim]?JSON.stringify([o.userData.pa,o.userData.pb]):null,
+      pp:o.userData.prim?shapeSig(o):null,
       lk:!!o.userData.locked,
       t:o.userData.kind==='text'?JSON.stringify([o.userData.text,o.userData.size,o.userData.depth]):null,
       g:o.userData.kind==='group'?o.children.map(c=>({c,p:c.position.toArray(),r:[c.rotation.x,c.rotation.y,c.rotation.z],s:c.scale.toArray()})):null
@@ -559,7 +637,17 @@ function restore(st){
     e.m.forEach(matRestore);
     o.userData.keys=e.k?JSON.parse(e.k):undefined;
     o.userData.locked=e.lk||undefined;
-    if(e.pp){const [pa,pb]=JSON.parse(e.pp);if(o.userData.pa!==pa||o.userData.pb!==pb){o.userData.pa=pa;o.userData.pb=pb;rebuildShape(o);}}
+    if(e.pp&&shapeSig(o)!==e.pp){
+      const [ty,pa,pb,df]=JSON.parse(e.pp);
+      if(ty!==o.userData.prim){
+        o.userData.prim=ty;
+        o.material.side=DOUBLE.has(ty)?THREE.DoubleSide:THREE.FrontSide;
+        o.material.flatShading=FLAT.has(ty);
+        o.material.needsUpdate=true;
+      }
+      o.userData.pa=pa;o.userData.pb=pb;o.userData.df=df||undefined;
+      rebuildShape(o);
+    }
     if(e.t){const [tx,sz,dp]=JSON.parse(e.t);if(o.userData.text!==tx||o.userData.size!==sz||o.userData.depth!==dp){o.userData.text=tx;o.userData.size=sz;o.userData.depth=dp;applyText(o);}}
     world.add(o);
     if(e.g)e.g.forEach(x=>{o.add(x.c);x.c.position.fromArray(x.p);x.c.rotation.set(x.r[0],x.r[1],x.r[2]);x.c.scale.fromArray(x.s);});
@@ -1244,7 +1332,18 @@ function distributePicked(){
 
 function rebuildShape(o){
   o.geometry.dispose();
-  o.geometry=PRIMS[o.userData.prim](o.userData.pa,o.userData.pb);
+  o.geometry=buildGeo(o.userData.prim,o.userData.pa,o.userData.pb,o.userData.df);
+}
+function swapShape(o,type){
+  if(!o||!o.userData.prim||!PRIMS[type]||o.userData.prim===type)return;
+  const P=PARAMS[type];
+  o.userData.prim=type;
+  o.userData.pa=P?P[0][4]:undefined;
+  o.userData.pb=P&&P[1]?P[1][4]:undefined;
+  o.material.side=DOUBLE.has(type)?THREE.DoubleSide:THREE.FrontSide;
+  o.material.flatShading=FLAT.has(type);
+  o.material.needsUpdate=true;
+  rebuildShape(o);
 }
 function toggleLock(o){
   o=o||sel;
@@ -1538,6 +1637,13 @@ function refresh(){
   $('#vidBox').hidden=kind!=='video';
   const SP=sel.userData.prim&&PARAMS[sel.userData.prim];
   $('#shapeBox').hidden=!SP;
+  const isP=!!sel.userData.prim;
+  $('#bendBox').hidden=!isP;
+  if(isP){
+    setVal($('#sh-type'),sel.userData.prim);
+    const d=sel.userData.df||{};
+    DFK.forEach(k=>{setVal($('#df-'+k),d[k]||0);$('#df-'+k+'v').textContent=rnd(d[k]||0,2);});
+  }
   if(SP){
     [['a',0],['b',1]].forEach(([k,i])=>{
       const row=SP[i];
@@ -2057,7 +2163,7 @@ async function serialize(){
       continue;
     }
     if(o.userData.prim){
-      list.push({...base,prim:o.userData.prim,pa:o.userData.pa,pb:o.userData.pb,material:matData(o.material)});
+      list.push({...base,prim:o.userData.prim,pa:o.userData.pa,pb:o.userData.pb,df:o.userData.df,material:matData(o.material)});
     }else list.push({...base,kind:o.userData.kind,glb:toB64(await exportOne(o))});
   }
   return{
@@ -2085,7 +2191,7 @@ async function loadScene(d){
       try{o=await makeText(e.text||'Text',e.size,e.depth);}catch(err){continue;}
       applyMat(o.material,e.material||{});
     }else if(e.prim&&PRIMS[e.prim]){
-      o=makePrim(e.prim,e.pa,e.pb);
+      o=makePrim(e.prim,e.pa,e.pb,e.df);
       applyMat(o.material,e.material||{});
     }else if(e.glb){
       const g=await new Promise((res,rej)=>gltfLoader.parse(fromB64(e.glb),'',res,rej));
@@ -2631,6 +2737,7 @@ const ACT={
   del,
   floor:dropToFloor,
   resetxf:resetXf,
+  resetdeform:resetDeform,
   clearkeys:()=>clearKeys(false),
   clearallkeys:()=>clearKeys(true),
   resetlook:resetLook,
@@ -2799,6 +2906,32 @@ setSnap(false);
 setSpace(false);
 histUI();
 
+$('#sh-type').addEventListener('change',e=>{
+  if(!sel||!sel.userData.prim)return;
+  swapShape(sel,e.target.value);
+  refresh();
+  commit();
+  toast('Changed into '+e.target.value);
+});
+DFK.forEach(k=>{
+  const inp=$('#df-'+k);
+  inp.addEventListener('input',e=>{
+    if(!sel||!sel.userData.prim)return;
+    const d={...(sel.userData.df||{}),[k]:+e.target.value};
+    sel.userData.df=cleanDf(d);
+    $('#df-'+k+'v').textContent=rnd(+e.target.value,2);
+    rebuildShape(sel);
+  });
+  inp.addEventListener('change',commit);
+});
+function resetDeform(){
+  if(!sel||!sel.userData.prim||!sel.userData.df)return;
+  sel.userData.df=undefined;
+  rebuildShape(sel);
+  refresh();
+  commit();
+  toast('Shape straightened');
+}
 ['a','b'].forEach(k=>{
   const inp=$('#sp-'+k);
   inp.addEventListener('input',e=>{
