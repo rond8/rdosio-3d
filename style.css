@@ -209,3 +209,10 @@ input[type=text],input[type=number],select{font-size:16px}
 #side .grp.shut>*:not(h3:first-child){display:none!important}
 #side .grp.shut>h3:first-child{margin-bottom:0}
 #side .grp>h3:first-child:hover{color:var(--a)}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+#labels .dl{position:absolute;transform:translate(-50%,-50%);padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid #fbbf24;color:var(--t);font-weight:600;font-size:12px;line-height:1.4;white-space:nowrap}
+#labels .dl.big{font-size:13px;padding:4px 10px}
+#measbar{top:62px;left:12px;right:auto;z-index:7;flex-wrap:wrap;gap:8px;padding:6px 10px;max-width:calc(100% - 24px);font-size:13px}
+#measbar .chk2{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#engBox .un,#engBox i,.grp i.un{font-style:normal;opacity:.7;margin-left:6px;min-width:28px;font-size:12px}
+@media (max-width:860px){#measbar{top:116px}}

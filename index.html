@@ -97,6 +97,8 @@
 <main id="viewport" class="card">
 <canvas id="gl" aria-label="3D scene"></canvas>
 <div id="marq" hidden></div>
+<div id="labels"></div>
+<div id="measbar" class="pill" hidden><span id="measmsg"></span><label class="chk2"><input id="meas-snap" type="checkbox" checked> Snap to corners</label><button class="pb" data-act="measclear"><span>Clear</span></button><button class="pb on" data-act="measdone"><span>Done</span></button></div>
 <div id="tools" class="pill">
 <button class="pb" data-tool="select" data-ic="select" title="Select (Q)"><span>Select</span></button>
 <button class="pb" data-tool="translate" data-ic="move" title="Move (G or W)"><span>Move</span></button>
@@ -105,6 +107,7 @@
 <i class="vsep"></i>
 <button class="pb" id="t-multi" data-act="multi" data-ic="multi" title="Pick several objects (or hold Shift and click)"><span>Pick more</span></button>
 <button class="pb" id="t-snap" data-act="snap" data-ic="snap" title="Snap to steps"><span>Snap</span></button>
+<button class="pb" id="t-meas" data-act="measure" data-ic="ruler" title="Measure the distance between two points"><span>Measure</span></button>
 <button class="pb" id="t-space" data-act="space" data-ic="globe" title="Move along world or object axes"><span>World</span></button>
 </div>
 <div id="views" class="pill">
@@ -190,6 +193,23 @@
 <div class="xyz"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="0" aria-label="Scale X"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="1" aria-label="Scale Y"><input type="number" step="0.1" min="0.001" data-t="scale" data-i="2" aria-label="Scale Z"></div>
 <label class="row chk"><span>Keep proportions</span><input id="p-uni" type="checkbox" checked></label>
 <div class="btns"><button class="btn" data-act="resetxf">Reset</button><button class="btn" data-act="floor">Drop to floor</button></div>
+</div>
+<div class="grp" id="engBox">
+<h3>Engineering</h3>
+<label class="row"><span>Width (X)</span><input id="eng-w" type="number" step="any" min="0"><i class="un"></i></label>
+<label class="row"><span>Depth (Z)</span><input id="eng-d" type="number" step="any" min="0"><i class="un"></i></label>
+<label class="row"><span>Height (Y)</span><input id="eng-h" type="number" step="any" min="0"><i class="un"></i></label>
+<label class="row chk"><span>Keep proportions</span><input id="eng-lock" type="checkbox"></label>
+<label class="row chk"><span>Show dimensions</span><input id="eng-dims" type="checkbox"></label>
+<div class="row"><span>Volume</span><output id="eng-vol" class="left"></output></div>
+<div class="row"><span>Surface area</span><output id="eng-area" class="left"></output></div>
+<label class="row"><span>Material</span><select id="eng-mat"></select></label>
+<label class="row"><span>Density</span><input id="eng-dens" type="number" step="0.01" min="0.01"><i>g/cm&sup3;</i></label>
+<div class="row"><span>Mass</span><output id="eng-mass" class="left"></output></div>
+<div class="row"><span>Center of mass</span><output id="eng-com" class="left"></output></div>
+<div class="row"><span>Bounds center</span><output id="eng-ctr" class="left"></output></div>
+<div class="btns"><button class="btn" data-act="dropfloor">Drop to floor</button><button class="btn" data-act="centerorigin">Center on origin</button></div>
+<p class="small">Sizes are in the units chosen in the Scene tab. Volume and mass are exact for closed solid shapes. Size editing works best when the object is not rotated.</p>
 </div>
 <div class="grp" id="textBox" hidden>
 <h3>Text</h3>
@@ -344,6 +364,24 @@
 <label class="row chk"><span>Solid ground</span><input id="w-ground" type="checkbox"></label>
 <label class="row"><span>Ground color</span><input id="w-groundc" type="color" value="#6fa76a"></label>
 <div class="btns"><button class="btn" data-act="resetworld">Reset world</button></div>
+</div>
+<div class="grp">
+<h3>Units and precision</h3>
+<label class="row"><span>1 unit equals</span><select id="u-unit"><option value="mm">1 millimeter</option><option value="cm">1 centimeter</option><option value="m">1 meter</option><option value="in">1 inch</option></select></label>
+<label class="row"><span>Move step</span><input id="u-mv" type="number" step="any" min="0.0001"><i class="un"></i></label>
+<label class="row"><span>Rotate step</span><input id="u-rot" type="number" step="any" min="0.1"><i>deg</i></label>
+<label class="row"><span>Scale step</span><input id="u-sc" type="number" step="any" min="0.001"><i>x</i></label>
+<p class="small">Turn on Snap in the toolbar to use these steps. STL files are saved in millimeters using this unit.</p>
+</div>
+<div class="grp fold">
+<h3>Section cut</h3>
+<label class="row chk"><span>Cut the scene open</span><input id="sec-on" type="checkbox"></label>
+<div id="sec-body" hidden>
+<label class="row"><span>Direction</span><select id="sec-axis"><option value="x">Left to right (X)</option><option value="y">Bottom to top (Y)</option><option value="z">Front to back (Z)</option></select></label>
+<label class="row"><span>Position</span><input id="sec-pos" type="range" min="-10" max="10" step="0.05" value="0"><output id="o-secpos">0</output></label>
+<label class="row chk"><span>Flip side</span><input id="sec-flip" type="checkbox"></label>
+<label class="row chk"><span>Show cut plane</span><input id="sec-show" type="checkbox" checked></label>
+</div>
 </div>
 <div class="grp">
 <h3>Render picture</h3>

@@ -11,6 +11,10 @@ Live at https://3d.rdosio.shop
 - Transform shape: twist, bend, taper, wave and puff-to-ball sliders on any shape, plus "Change into" to turn it into another shape while keeping its color and place
 - Lattice modifier: wrap any shape in a 2, 3 or 4 point cage and drag the yellow dots to bend it like clay
 - Bezier curve: a smooth tube you shape by dragging green points, with thickness, corners, pointed ends, closed loop, and add or remove points
+- Engineering: choose units (mm, cm, m, inch), type exact width, depth and height, see volume, surface area, mass (16 material densities or your own) and center of mass, show dimension labels, drop to floor and center on origin
+- Measure tool: click two points (with snap to corners) for the distance and the X, Y and Z parts
+- Section cut: slice the whole scene open along X, Y or Z to see inside
+- Set your own move, rotate and scale snap steps; STL files are saved in millimeters using your unit
 - Click to select, then Move, Rotate or Scale with on-screen gizmos or typed values
 - Snap to grid, World or Local axes, keep-proportions scaling, Drop to floor, Reset
 - Look presets (Matte, Plastic, Metal, Gold, Chrome, Glass, Glow), color swatches, opacity, glow, wireframe
