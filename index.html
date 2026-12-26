@@ -79,6 +79,10 @@
 <aside id="shapes" class="card">
 <h2>Shapes</h2>
 <div id="shapegrid"></div>
+<h2>Build</h2>
+<button class="btn cta wide" data-act="drawwalls" data-ic="draw"><span>Draw walls</span></button>
+<div id="buildgrid"></div>
+<p class="small">Walls, doors, roofs and furniture for houses and buildings.</p>
 <h2>More</h2>
 <div id="extragrid">
 <button class="shape" data-act="addcurve" data-ic="curve" title="Bezier curve"><span>Curve</span></button>
@@ -98,6 +102,7 @@
 <canvas id="gl" aria-label="3D scene"></canvas>
 <div id="marq" hidden></div>
 <div id="labels"></div>
+<div id="drawbar" class="pill" hidden><span id="drawmsg"></span><label class="chk2">Height <input id="dr-h" type="number" step="0.1" min="0.5" value="2.8"></label><label class="chk2">Thickness <input id="dr-t" type="number" step="0.05" min="0.05" value="0.2"></label><label class="chk2">Grid <select id="dr-grid"><option value="0.05">0.05</option><option value="0.1">0.1</option><option value="0.25" selected>0.25</option><option value="0.5">0.5</option><option value="1">1</option></select></label><label class="chk2"><input id="dr-floor" type="checkbox" checked> Add floor</label><label class="chk2">Length <input id="dr-len" type="number" step="any" min="0.05" placeholder="type, Enter"></label><button class="pb" data-act="drawundo"><span>Undo</span></button><button class="pb on" data-act="drawdone"><span>Done</span></button></div>
 <div id="measbar" class="pill" hidden><span id="measmsg"></span><label class="chk2"><input id="meas-snap" type="checkbox" checked> Snap to corners</label><button class="pb" data-act="measclear"><span>Clear</span></button><button class="pb on" data-act="measdone"><span>Done</span></button></div>
 <div id="tools" class="pill">
 <button class="pb" data-tool="select" data-ic="select" title="Select (Q)"><span>Select</span></button>
@@ -201,6 +206,7 @@
 <label class="row"><span>Height (Y)</span><input id="eng-h" type="number" step="any" min="0"><i class="un"></i></label>
 <label class="row chk"><span>Keep proportions</span><input id="eng-lock" type="checkbox"></label>
 <label class="row chk"><span>Show dimensions</span><input id="eng-dims" type="checkbox"></label>
+<div class="row"><span>Footprint</span><output id="eng-foot" class="left"></output></div>
 <div class="row"><span>Volume</span><output id="eng-vol" class="left"></output></div>
 <div class="row"><span>Surface area</span><output id="eng-area" class="left"></output></div>
 <label class="row"><span>Material</span><select id="eng-mat"></select></label>
@@ -209,6 +215,7 @@
 <div class="row"><span>Center of mass</span><output id="eng-com" class="left"></output></div>
 <div class="row"><span>Bounds center</span><output id="eng-ctr" class="left"></output></div>
 <div class="btns"><button class="btn" data-act="dropfloor">Drop to floor</button><button class="btn" data-act="centerorigin">Center on origin</button></div>
+<div class="btns"><button class="btn wide" data-act="levelup">Copy up one level</button></div>
 <p class="small">Sizes are in the units chosen in the Scene tab. Volume and mass are exact for closed solid shapes. Size editing works best when the object is not rotated.</p>
 </div>
 <div class="grp" id="textBox" hidden>
@@ -282,7 +289,7 @@
 </div>
 <div class="grp" id="matbox">
 <h3>Look</h3>
-<label class="row"><span>Preset</span><select id="p-preset"><option value="">Choose a preset</option><option value="matte">Matte</option><option value="plastic">Plastic</option><option value="metal">Metal</option><option value="gold">Gold</option><option value="chrome">Chrome</option><option value="glass">Glass</option><option value="glow">Glow</option></select></label>
+<label class="row"><span>Preset</span><select id="p-preset"><option value="">Choose a preset</option><option value="matte">Matte</option><option value="plastic">Plastic</option><option value="metal">Metal</option><option value="gold">Gold</option><option value="chrome">Chrome</option><option value="glass">Glass</option><option value="concrete">Concrete</option><option value="plaster">Plaster</option><option value="terracotta">Roof tile</option><option value="glow">Glow</option></select></label>
 <label class="row"><span>Color</span><input id="p-color" type="color"></label>
 <div id="swatches" class="swatches" aria-label="Quick colors"></div>
 <label class="row"><span>Roughness</span><input id="p-rough" type="range" min="0" max="1" step="0.01"><output id="o-rough"></output></label>

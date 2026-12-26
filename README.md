@@ -13,6 +13,9 @@ Live at https://3d.rdosio.shop
 - Bezier curve: a smooth tube you shape by dragging green points, with thickness, corners, pointed ends, closed loop, and add or remove points
 - Engineering: choose units (mm, cm, m, inch), type exact width, depth and height, see volume, surface area, mass (16 material densities or your own) and center of mass, show dimension labels, drop to floor and center on origin
 - Measure tool: click two points (with snap to corners) for the distance and the X, Y and Z parts
+- Build: a Build panel with walls (plain, with a door opening, with a window opening), floor, column, stairs, gable and hip roofs, fence, door, window, tree, table, chair, bed and sofa, plus ready-made Room and House you can Separate and edit
+- Draw walls: click corners on the ground to draw walls with set height and thickness, snap to a grid, hold Shift for straight angles, type an exact length, click the first corner again to close the room and add a floor
+- Copy up one level for multi-storey buildings, footprint area in Engineering, and Concrete, Plaster and Roof tile looks
 - Section cut: slice the whole scene open along X, Y or Z to see inside
 - Set your own move, rotate and scale snap steps; STL files are saved in millimeters using your unit
 - Click to select, then Move, Rotate or Scale with on-screen gizmos or typed values
